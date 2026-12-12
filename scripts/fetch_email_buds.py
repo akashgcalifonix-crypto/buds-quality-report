@@ -19,6 +19,112 @@ SUBJECT_FILTER = (os.environ.get("BUDS_SUBJECT_FILTER") or os.environ.get("MAIL_
 SENDER_FILTER = (os.environ.get("BUDS_SENDER_FILTER") or os.environ.get("MAIL_SENDER_FILTER") or "").strip()
 FEED_PATH = Path("data/buds_feed.json")
 
+DEFECT_MAP = {
+    "auto off": "Auto Off",
+    "battery dreain": "Battery Drain",
+    "battery drain": "Battery Drain",
+    "baurning": "Burning",
+    "burning": "Burning",
+    "body sensor": "Body Sensor",
+    "bt not connect": "BT Not Connect",
+    "bt not on": "Not On",
+    "buds heating": "Heating",
+    "heating": "Heating",
+    "cavity crack": "Cavity Crack",
+    "channel detection": "Channel Detection",
+    "dent/scratch": "Dent/Scratch",
+    "dent / scratch": "Dent/Scratch",
+    "distorsan": "Distortion",
+    "distortion": "Distortion",
+    "dut mode": "DUT",
+    "dut": "DUT",
+    "electruc sound": "Electric Sound",
+    "electric sound": "Electric Sound",
+    "fr fail": "Speaker Fail",
+    "hard glue": "Glue",
+    "glue": "Glue",
+    "high current": "High Current",
+    "inquari fail": "BT Not Connect",
+    "inquiry fail": "BT Not Connect",
+    "key hard": "Hard Key",
+    "hard key": "Hard Key",
+    "led not on": "LED Not On",
+    "low current": "Low Current",
+    "mic fail": "MIC Fail",
+    "not on": "Not On",
+    "not taking charging": "Bud Charging Issue",
+    "bud charging issue": "Bud Charging Issue",
+    "paring issu": "Pairing Error",
+    "pairing issu": "Pairing Error",
+    "pairing issue": "Pairing Error",
+    "pairing error": "Pairing Error",
+    "pogo pin damage": "Pogo Pin Damage",
+    "rf fail": "RF Fail",
+    "sensor fail": "CTC",
+    "ctc": "CTC",
+    "singel led": "Single LED",
+    "single led": "Single LED",
+    "singled led": "Single LED",
+    "speaker fail": "Speaker Fail",
+}
+
+ISSUE_MAP = {
+    "fitment issu": "Fitment Issue",
+    "fitment issue": "Fitment Issue",
+    "antina band": "Antenna Bend",
+    "anteena ben": "Antenna Bend",
+    "antenna bend": "Antenna Bend",
+    "antenna band": "Antenna Bend",
+    "antina glue": "Antenna Glue",
+    "anteena glue": "Antenna Glue",
+    "antenna glue": "Antenna Glue",
+    "battery dry soldering": "Battery Dry Soldering",
+    "battery ng": "Battery NG",
+    "btb fitment issu": "BTB Fitment Issue",
+    "btb fitment issue": "BTB Fitment Issue",
+    "btb uplift": "BTB Fitment Issue",
+    "cavity ng": "Cavity NG",
+    "fpc damge": "FPC Damaged",
+    "fpc damage": "FPC Damaged",
+    "fpc damaged": "FPC Damaged",
+    "fpc fitment issu": "FPC Fitment Issue",
+    "fpc fitment issue": "FPC Fitment Issue",
+    "led damage": "LED Damaged",
+    "led damaged": "LED Damaged",
+    "led myler shift": "Mylar Shift",
+    "mic myler shift": "Mylar Shift",
+    "mic mylar shift": "Mylar Shift",
+    "mic ng": "MIC NG",
+    "mic on glue": "Glue on MIC",
+    "glue on mic": "Glue on MIC",
+    "mic rubber shift": "Mylar Shift",
+    "mic wire dry soldering": "Dry Soldering",
+    "pcba component damage": "Component Damaged",
+    "component damaged": "Component Damaged",
+    "pcba component shoting": "Shorting",
+    "pcba component shorting": "Shorting",
+    "shorting": "Shorting",
+    "pcba ng": "PCBA NG",
+    "pogo pin damage": "Pogo Pin Damaged",
+    "pogo pin damaged": "Pogo Pin Damaged",
+    "pogo pin glue": "Glue on Pogo Pin",
+    "glue on pogo pin": "Glue on Pogo Pin",
+    "screp pcba ng": "PCBA Scrap",
+    "scrap pcba ng": "PCBA Scrap",
+    "pcba scrap": "PCBA Scrap",
+    "sensor myler shift": "Mylar Shift",
+    "sensor mylar shift": "Mylar Shift",
+    "sensor pin band": "Sensor Pin Bend",
+    "sensor pin bend": "Sensor Pin Bend",
+    "sensor pin damage": "Sensor Pin Damaged",
+    "sensor pin damaged": "Sensor Pin Damaged",
+    "sensor pin glue": "Glue on Sensor Pin",
+    "glue on sensor pin": "Glue on Sensor Pin",
+    "speaker ng": "Speaker NG",
+    "speaker dry soldering": "Dry Soldering",
+    "dry soldering": "Dry Soldering",
+}
+
 
 def decode_mime(val: str) -> str:
     if not val:
@@ -33,7 +139,7 @@ def decode_mime(val: str) -> str:
 
 
 def norm_str(v) -> str:
-    return "" if v is None else str(v).strip()
+    return "" if v is None else re.sub(r"\s+", " ", str(v).strip())
 
 
 def norm_line(v) -> str:
@@ -55,6 +161,114 @@ def norm_category(v) -> str:
     if s == "smt":
         return "SMT"
     return norm_str(v)
+
+
+def normalize_defect(v) -> str:
+    raw = norm_str(v)
+    if not raw:
+        return ""
+    k = raw.lower()
+    if k in DEFECT_MAP:
+        return DEFECT_MAP[k]
+    if re.search(r"dre?ain", k):
+        return "Battery Drain"
+    if re.search(r"ba?urn", k):
+        return "Burning"
+    if re.search(r"distor", k):
+        return "Distortion"
+    if re.search(r"electr[iu]c", k):
+        return "Electric Sound"
+    if re.search(r"pa[iy]?ring", k):
+        return "Pairing Error"
+    if re.search(r"sing(el|le|led)\s*led", k):
+        return "Single LED"
+    if re.search(r"inquar|inquir|bt\s*not\s*conn", k):
+        return "BT Not Connect"
+    if re.search(r"bt\s*not\s*on|^not\s*on$", k):
+        return "Not On"
+    if re.search(r"fr\s*fail|sp[ea]+ker", k):
+        return "Speaker Fail"
+    if re.search(r"hard\s*glue|^glue$", k):
+        return "Glue"
+    if re.search(r"key\s*hard|hard\s*key", k):
+        return "Hard Key"
+    if re.search(r"dut", k):
+        return "DUT"
+    if re.search(r"sensor", k) and "body" not in k:
+        return "CTC"
+    if re.search(r"heat", k):
+        return "Heating"
+    if re.search(r"mic", k):
+        return "MIC Fail"
+    if re.search(r"rf\s*fail", k):
+        return "RF Fail"
+    if re.search(r"not\s*taking\s*charg|bud\s*charg", k):
+        return "Bud Charging Issue"
+    if re.search(r"dent|scratch", k):
+        return "Dent/Scratch"
+    if re.search(r"channel", k):
+        return "Channel Detection"
+    if re.search(r"pogo\s*pin", k):
+        return "Pogo Pin Damage"
+    return raw
+
+
+def normalize_issue(v) -> str:
+    raw = norm_str(v)
+    if not raw:
+        return ""
+    k = raw.lower()
+    if k in ISSUE_MAP:
+        return ISSUE_MAP[k]
+    if re.search(r"myl[ae]r\s*shift|mic\s*rubber\s*shift", k):
+        return "Mylar Shift"
+    if re.search(r"battery\s*dry\s*solder", k):
+        return "Battery Dry Soldering"
+    if re.search(r"dry\s*solder", k):
+        return "Dry Soldering"
+    if re.search(r"fpc.*dam", k):
+        return "FPC Damaged"
+    if re.search(r"fpc.*fit", k):
+        return "FPC Fitment Issue"
+    if re.search(r"btb.*(fit|uplift)", k):
+        return "BTB Fitment Issue"
+    if re.search(r"fitment", k):
+        return "Fitment Issue"
+    if re.search(r"ant[ie]+na.*glue", k):
+        return "Antenna Glue"
+    if re.search(r"ant[ie]+na.*(b[ae]nd|ben)", k):
+        return "Antenna Bend"
+    if re.search(r"led.*dam", k):
+        return "LED Damaged"
+    if re.search(r"mic.*glue|glue.*mic", k):
+        return "Glue on MIC"
+    if re.search(r"pogo.*glue|glue.*pogo", k):
+        return "Glue on Pogo Pin"
+    if re.search(r"pogo.*dam", k):
+        return "Pogo Pin Damaged"
+    if re.search(r"sensor.*glue|glue.*sensor", k):
+        return "Glue on Sensor Pin"
+    if re.search(r"sensor.*b[ae]nd", k):
+        return "Sensor Pin Bend"
+    if re.search(r"sensor.*dam", k):
+        return "Sensor Pin Damaged"
+    if re.search(r"component.*dam", k):
+        return "Component Damaged"
+    if re.search(r"sho[r]?ting", k):
+        return "Shorting"
+    if re.search(r"scr[ae]p.*pcba|pcba.*scr[ae]p", k):
+        return "PCBA Scrap"
+    if re.search(r"mic\s*ng", k):
+        return "MIC NG"
+    if re.search(r"speaker\s*ng", k):
+        return "Speaker NG"
+    if re.search(r"battery\s*ng", k):
+        return "Battery NG"
+    if re.search(r"pcba\s*ng", k):
+        return "PCBA NG"
+    if re.search(r"cavity\s*ng", k):
+        return "Cavity NG"
+    return raw
 
 
 def parse_date(v) -> str:
@@ -110,7 +324,10 @@ def parse_buds_workbook(raw_bytes: bytes) -> list[dict]:
 
     def col(prefix: str) -> int:
         for idx, h in enumerate(headers):
-            if h == prefix or h.startswith(prefix):
+            if h == prefix:
+                return idx
+        for idx, h in enumerate(headers):
+            if h.startswith(prefix):
                 return idx
         return -1
 
@@ -145,8 +362,8 @@ def parse_buds_workbook(raw_bytes: bytes) -> list[dict]:
             "model": model,
             "colour": norm_str(get(r, c_col)),
             "line": line,
-            "defect": norm_str(get(r, c_def)),
-            "issue": norm_str(get(r, c_iss)),
+            "defect": normalize_defect(get(r, c_def)),
+            "issue": normalize_issue(get(r, c_iss)),
             "stage": norm_str(get(r, c_stg)).upper(),
             "action": norm_str(get(r, c_act)),
             "inQty": int(in_qty) if in_qty.is_integer() else in_qty,
@@ -184,6 +401,8 @@ def main():
     processed_hashes = set(existing.get("processed_hashes", []))
     by_date_records: dict[str, list[dict]] = {}
     for r in existing.get("records", []):
+        r["defect"] = normalize_defect(r.get("defect", ""))
+        r["issue"] = normalize_issue(r.get("issue", ""))
         by_date_records.setdefault(r["date"], []).append(r)
 
     print(f"Connecting to {IMAP_HOST}:{IMAP_PORT} as {EMAIL_USER}...")
