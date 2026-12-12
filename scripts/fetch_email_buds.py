@@ -11,12 +11,12 @@ from pathlib import Path
 
 import openpyxl
 
-IMAP_HOST = os.environ.get("IMAP_HOST", "imap.gmail.com")
+IMAP_HOST = (os.environ.get("IMAP_HOST") or "imap.gmail.com").strip()
 IMAP_PORT = int(os.environ.get("IMAP_PORT", "993"))
-EMAIL_USER = os.environ["EMAIL_USER"]
-EMAIL_PASS = os.environ["EMAIL_PASS"]
-SUBJECT_FILTER = os.environ.get("SUBJECT_FILTER", "Repair")  # e.g. "Repair" or "Quality" or ""
-SENDER_FILTER = os.environ.get("SENDER_FILTER", "")         # optional sender substring
+EMAIL_USER = os.environ["EMAIL_USER"].strip()
+EMAIL_PASS = os.environ["EMAIL_PASS"].strip().replace(" ", "")
+SUBJECT_FILTER = os.environ.get("SUBJECT_FILTER", "").strip()
+SENDER_FILTER = os.environ.get("SENDER_FILTER", "").strip()
 FEED_PATH = Path("data/buds_feed.json")
 
 
@@ -87,6 +87,7 @@ def parse_buds_workbook(raw_bytes: bytes) -> list[dict]:
     wb = openpyxl.load_workbook(BytesIO(raw_bytes), data_only=True, read_only=True)
     sheet_name = next((n for n in wb.sheetnames if n.strip().lower() == "buds"), None)
     if not sheet_name:
+        print(f"  -> Skipped workbook (no 'Buds' sheet; found: {wb.sheetnames})")
         return []
     ws = wb[sheet_name]
     rows = list(ws.iter_rows(values_only=True))
@@ -102,6 +103,7 @@ def parse_buds_workbook(raw_bytes: bytes) -> list[dict]:
         -1,
     )
     if header_idx < 0:
+        print("  -> Header row not found in Buds sheet")
         return []
 
     headers = [norm_str(h).lower() for h in rows[header_idx]]
@@ -168,6 +170,9 @@ def parse_buds_workbook(raw_bytes: bytes) -> list[dict]:
 
 
 def main():
+    if not EMAIL_USER or not EMAIL_PASS:
+        raise RuntimeError("Missing IMAP_USER or IMAP_PASS secret.")
+
     existing = {"records": [], "processed_hashes": []}
     if FEED_PATH.exists():
         existing = json.loads(FEED_PATH.read_text(encoding="utf-8"))
@@ -177,53 +182,62 @@ def main():
     for r in existing.get("records", []):
         by_date_records.setdefault(r["date"], []).append(r)
 
+    print(f"Connecting to {IMAP_HOST}:{IMAP_PORT} as {EMAIL_USER}...")
     mail = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT)
     mail.login(EMAIL_USER, EMAIL_PASS)
     mail.select("INBOX")
+    print("Login successful! Checking recent emails...")
 
     status, msg_nums = mail.search(None, "ALL")
     if status != "OK":
         raise RuntimeError("IMAP search failed")
 
-    ids = msg_nums[0].split()[-40:]  # inspect latest 40 messages
+    ids = msg_nums[0].split()[-100:]
+    matched_emails = 0
     new_files = 0
 
     for num in ids:
-        _, data = mail.fetch(num, "(RFC822)")
-        msg = email.message_from_bytes(data[0][1])
-        subj = decode_mime(msg.get("Subject", ""))
-        sender = decode_mime(msg.get("From", ""))
+        _, hdr_data = mail.fetch(num, "(BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])")
+        hdr_msg = email.message_from_bytes(hdr_data[0][1])
+        subj = decode_mime(hdr_msg.get("Subject", ""))
+        sender = decode_mime(hdr_msg.get("From", ""))
 
         if SUBJECT_FILTER and SUBJECT_FILTER.lower() not in subj.lower():
             continue
         if SENDER_FILTER and SENDER_FILTER.lower() not in sender.lower():
             continue
 
+        matched_emails += 1
+        print(f"Matched Email -> From: {sender} | Subject: {subj}")
+        _, data = mail.fetch(num, "(RFC822)")
+        msg = email.message_from_bytes(data[0][1])
+
         for part in msg.walk():
             fname = decode_mime(part.get_filename() or "")
-            if not fname.lower().endswith(".xlsx"):
+            if not fname.lower().endswith((".xlsx", ".xlsm")):
                 continue
             payload = part.get_payload(decode=True)
             if not payload:
                 continue
             fhash = hashlib.sha256(payload).hexdigest()
             if fhash in processed_hashes:
+                print(f"  -> Already processed {fname} (skipping duplicate)")
                 continue
 
             parsed = parse_buds_workbook(payload)
             if not parsed:
                 continue
 
-            # Replace per-date slice from this newer attachment without duplicating
             dates_in_file = {r["date"] for r in parsed}
             for d in dates_in_file:
                 by_date_records[d] = [r for r in parsed if r["date"] == d]
 
             processed_hashes.add(fhash)
             new_files += 1
-            print(f"Processed {fname} ({len(parsed)} rows across {len(dates_in_file)} dates)")
+            print(f"  -> Processed {fname}: {len(parsed)} rows across {len(dates_in_file)} dates")
 
     mail.logout()
+    print(f"Scanned {len(ids)} recent emails | Matched filter: {matched_emails} | New files parsed: {new_files}")
 
     merged = []
     for d in sorted(by_date_records.keys()):
