@@ -12,11 +12,11 @@ from pathlib import Path
 import openpyxl
 
 IMAP_HOST = (os.environ.get("IMAP_HOST") or "imap.gmail.com").strip()
-IMAP_PORT = int(os.environ.get("IMAP_PORT", "993"))
-EMAIL_USER = os.environ["EMAIL_USER"].strip()
-EMAIL_PASS = os.environ["EMAIL_PASS"].strip().replace(" ", "")
-SUBJECT_FILTER = os.environ.get("SUBJECT_FILTER", "").strip()
-SENDER_FILTER = os.environ.get("SENDER_FILTER", "").strip()
+IMAP_PORT = int(os.environ.get("IMAP_PORT") or "993")
+EMAIL_USER = (os.environ.get("EMAIL_USER") or os.environ.get("IMAP_USER") or "").strip()
+EMAIL_PASS = (os.environ.get("EMAIL_PASS") or os.environ.get("IMAP_PASS") or "").strip().replace(" ", "")
+SUBJECT_FILTER = (os.environ.get("BUDS_SUBJECT_FILTER") or os.environ.get("MAIL_SUBJECT_FILTER") or "").strip()
+SENDER_FILTER = (os.environ.get("BUDS_SENDER_FILTER") or os.environ.get("MAIL_SENDER_FILTER") or "").strip()
 FEED_PATH = Path("data/buds_feed.json")
 
 
@@ -170,8 +170,12 @@ def parse_buds_workbook(raw_bytes: bytes) -> list[dict]:
 
 
 def main():
+    print(
+        f"Secret check -> IMAP_HOST: {IMAP_HOST} | USER set: {bool(EMAIL_USER)} | "
+        f"PASS set: {bool(EMAIL_PASS)} | SUBJECT_FILTER: '{SUBJECT_FILTER}' | SENDER_FILTER: '{SENDER_FILTER}'"
+    )
     if not EMAIL_USER or not EMAIL_PASS:
-        raise RuntimeError("Missing IMAP_USER or IMAP_PASS secret.")
+        raise RuntimeError(f"Missing secret -> USER empty: {not EMAIL_USER}, PASS empty: {not EMAIL_PASS}")
 
     existing = {"records": [], "processed_hashes": []}
     if FEED_PATH.exists():
