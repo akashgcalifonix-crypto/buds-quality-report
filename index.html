@@ -5,21 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Califonix Buds — Master Quality Report & Repair Analytics</title>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #273449;
-      --border: #334155;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --accent-2: #6366f1;
-      --green: #22c55e;
-      --amber: #f59e0b;
-      --red: #ef4444;
+      --bg: #f1f5f9;
+      --panel: #ffffff;
+      --panel-2: #f8fafc;
+      --border: #dbe4f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-2: #7c3aed;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
     }
     * { box-sizing: border-box; }
     body {
@@ -27,133 +28,149 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.4;
+      line-height: 1.45;
     }
     header {
       position: sticky; top: 0; z-index: 40;
-      background: rgba(15, 23, 42, 0.95);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 18px;
+      background: linear-gradient(135deg, #1e40af 0%, #4f46e5 55%, #0284c7 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 18px rgba(30, 64, 175, 0.22);
+      padding: 13px 20px;
       display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand h1 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    .brand h1 { margin: 0; font-size: 1.15rem; font-weight: 700; color: #fff; }
     .badge {
       display: inline-flex; align-items: center; gap: 5px;
-      padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
-      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 3px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+      background: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.32); color: #fff;
     }
-    .badge.ok { color: #86efac; border-color: #166534; background: rgba(22,101,52,0.25); }
-    .badge.warn { color: #fde68a; border-color: #92400e; background: rgba(146,64,14,0.25); }
-    .badge.crit { color: #fca5a5; border-color: #991b1b; background: rgba(153,27,27,0.25); }
+    .badge.ok { background: #dcfce7; border-color: #86efac; color: #166534; }
+    .badge.warn { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+    .badge.crit { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     button, .btn {
-      background: var(--panel-2); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 7px 12px; font-size: 0.82rem; font-weight: 600;
+      background: #ffffff; color: #1e293b;
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 13px; font-size: 0.82rem; font-weight: 600;
       cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
     }
-    button:hover, .btn:hover { border-color: var(--accent); color: var(--accent); }
-    button.primary { background: linear-gradient(135deg, var(--accent-2), #0284c7); border: none; color: #fff; }
-    button.primary:hover { filter: brightness(1.1); color: #fff; }
-    button.success { background: #15803d; border: none; color: #fff; }
-    button.danger { background: #b91c1c; border: none; color: #fff; }
+    button:hover, .btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+    button.primary { background: linear-gradient(135deg, #2563eb, #7c3aed); border: none; color: #fff; }
+    button.primary:hover { filter: brightness(1.08); color: #fff; }
+    button.success { background: linear-gradient(135deg, #16a34a, #059669); border: none; color: #fff; }
+    button.success:hover { filter: brightness(1.08); color: #fff; }
+    button.danger { background: linear-gradient(135deg, #dc2626, #e11d48); border: none; color: #fff; }
+    button.danger:hover { filter: brightness(1.08); color: #fff; }
 
-    .container { max-width: 1520px; margin: 0 auto; padding: 14px 18px 40px; }
+    .container { max-width: 1520px; margin: 0 auto; padding: 16px 18px 40px; }
 
     .filters {
       display: flex; flex-wrap: wrap; gap: 10px; align-items: end;
       background: var(--panel); border: 1px solid var(--border);
-      border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+      border-radius: 14px; padding: 12px 15px; margin-bottom: 14px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
     .field { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
-    .field label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .field label { font-size: 0.71rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
     input, select, textarea {
-      background: var(--bg); color: var(--text);
-      border: 1px solid var(--border); border-radius: 7px;
-      padding: 6px 9px; font-size: 0.83rem; font-family: inherit;
+      background: #f8fafc; color: var(--text);
+      border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 6px 10px; font-size: 0.83rem; font-family: inherit;
     }
-    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
 
     .tabs {
-      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px;
-      border-bottom: 1px solid var(--border);
+      display: flex; gap: 7px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px;
     }
     .tab-btn {
-      white-space: nowrap; background: transparent; border: 1px solid transparent;
-      color: var(--muted); padding: 8px 13px; border-radius: 8px;
+      white-space: nowrap; background: #ffffff; border: 1px solid var(--border);
+      color: #475569; padding: 8px 14px; border-radius: 10px;
     }
     .tab-btn.active {
-      background: var(--panel); border-color: var(--border); color: var(--accent);
+      background: linear-gradient(135deg, #2563eb, #4f46e5);
+      border-color: transparent; color: #ffffff;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
     }
 
     .kpi-grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-      gap: 10px; margin-bottom: 16px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px; margin-bottom: 16px;
     }
     .kpi {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 13px 15px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      border-top: 4px solid var(--kpi-c, #2563eb);
     }
-    .kpi .k-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; }
-    .kpi .k-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
-    .kpi .k-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .kpi .k-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
+    .kpi .k-val { font-size: 1.5rem; font-weight: 800; margin-top: 4px; color: #0f172a; }
+    .kpi .k-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; font-weight: 600; }
 
     .charts-grid {
       display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
       gap: 14px; margin-bottom: 16px;
     }
     .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
-      margin-bottom: 14px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 15px;
+      margin-bottom: 14px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
-    .card h3 { margin: 0 0 10px; font-size: 0.96rem; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .card h3 { margin: 0 0 11px; font-size: 0.98rem; color: #1e293b; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
     .chart-box { position: relative; height: 300px; }
 
-    .table-wrap { overflow: auto; max-height: 62vh; border: 1px solid var(--border); border-radius: 10px; }
+    .table-wrap { overflow: auto; max-height: 62vh; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
     table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
     th, td {
-      padding: 7px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid rgba(51,65,85,0.45);
+      padding: 7px 10px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #f1f5f9;
       text-align: left; vertical-align: top;
     }
     th {
       position: sticky; top: 0; z-index: 5;
-      background: #172133; color: #cbd5e1; font-weight: 600; white-space: nowrap;
+      background: linear-gradient(180deg, #eff6ff, #dbeafe);
+      color: #1e3a8a; font-weight: 700; white-space: nowrap;
+      border-bottom: 2px solid #bfdbfe;
     }
-    tr:hover td { background: rgba(56,189,248,0.06); }
+    tbody tr:nth-child(even) td { background: #f8fafc; }
+    tbody tr:hover td { background: #eff6ff; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    .cell-crit { background: rgba(239,68,68,0.18) !important; color: #fca5a5; font-weight: 700; }
-    .cell-warn { background: rgba(245,158,11,0.18) !important; color: #fde68a; font-weight: 600; }
-    .cell-ok { background: rgba(34,197,94,0.15) !important; color: #86efac; font-weight: 600; }
-    .row-total td { background: #172133; font-weight: 700; border-top: 2px solid var(--border); }
+    .cell-crit { background: #fee2e2 !important; color: #b91c1c !important; font-weight: 700; }
+    .cell-warn { background: #fef3c7 !important; color: #b45309 !important; font-weight: 600; }
+    .cell-ok { background: #dcfce7 !important; color: #15803d !important; font-weight: 600; }
+    .row-total td { background: #e0f2fe !important; color: #0c4a6e; font-weight: 700; border-top: 2px solid #7dd3fc; }
 
     .model-block {
-      border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden;
+      border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; overflow: hidden; background: #fff;
     }
     .model-head {
-      background: var(--panel-2); padding: 10px 14px; display: flex; flex-wrap: wrap;
+      background: linear-gradient(90deg, #eef2ff, #e0f2fe);
+      padding: 10px 14px; display: flex; flex-wrap: wrap;
       justify-content: space-between; align-items: center; gap: 10px; cursor: pointer;
+      border-bottom: 1px solid var(--border); color: #1e293b;
     }
+    .model-head .badge { background: #ffffff; color: #334155; border-color: #cbd5e1; }
+    .model-head .badge.ok { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .model-head .badge.warn { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .model-head .badge.crit { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
 
     dialog {
-      background: var(--panel); color: var(--text); border: 1px solid var(--border);
-      border-radius: 14px; padding: 18px; max-width: 720px; width: 94vw;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+      background: #ffffff; color: var(--text); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; max-width: 720px; width: 94vw;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
     }
-    dialog::backdrop { background: rgba(2,6,23,0.75); }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(2px); }
     .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .modal-head h3 { margin: 0; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
     .toast {
       position: fixed; bottom: 18px; right: 18px; z-index: 99;
-      background: #0f172a; border: 1px solid var(--accent); color: var(--text);
-      padding: 10px 15px; border-radius: 10px; font-size: 0.85rem; display: none;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      background: #0f172a; color: #ffffff;
+      padding: 11px 16px; border-radius: 10px; font-size: 0.85rem; display: none;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
     }
-    .capa-input { width: 100%; min-width: 180px; }
+    .capa-input { width: 100%; min-width: 180px; background: #fff; }
     .empty-box {
       text-align: center; padding: 36px 20px; background: var(--panel);
-      border: 1px dashed var(--border); border-radius: 12px; color: var(--muted);
+      border: 2px dashed #cbd5e1; border-radius: 14px; color: var(--muted);
     }
     @media (max-width: 680px) {
       .charts-grid { grid-template-columns: 1fr; }
@@ -165,7 +182,7 @@
   <div class="brand">
     <div>
       <h1>Califonix Buds — Quality & Repair Analytics</h1>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;">
         <span id="lockBadge" class="badge warn">Unlocked (No Verified Date)</span>
         <span id="feedBadge" class="badge">Feed: Not loaded</span>
         <span id="cloudBadge" class="badge">Cloud: Local only</span>
@@ -425,7 +442,6 @@ function normalizeDefect(v) {
   if (!raw) return "";
   const k = raw.toLowerCase();
   if (DEFECT_MAP[k]) return DEFECT_MAP[k];
-  // Fuzzy fallback for future typos
   if (/dre?ain/.test(k)) return "Battery Drain";
   if (/ba?urn/.test(k)) return "Burning";
   if (/distor/.test(k)) return "Distortion";
@@ -454,7 +470,6 @@ function normalizeIssue(v) {
   if (!raw) return "";
   const k = raw.toLowerCase();
   if (ISSUE_MAP[k]) return ISSUE_MAP[k];
-  // Fuzzy fallback for future typos
   if (/myl[ae]r\s*shift|mic\s*rubber\s*shift/.test(k)) return "Mylar Shift";
   if (/battery\s*dry\s*solder/.test(k)) return "Battery Dry Soldering";
   if (/dry\s*solder/.test(k)) return "Dry Soldering";
@@ -735,7 +750,6 @@ function isDefectRow(r) {
 }
 
 function buildAnalytics(rows) {
-  // Ensure existing stored records also reflect latest defect/cause standardization
   rows.forEach(normalizeRecordInPlace);
 
   const dates = [...new Set(rows.map(r => r.date))].sort();
@@ -821,6 +835,7 @@ function getReviewMeta(ld) {
   return { causes, capa: "Monitor defect trends. Preventive maintenance & operator verification.", status: "Monitored", cls: "" };
 }
 
+// ===================== WEB RENDERING (LIGHT & COLOURFUL) =====================
 function renderAll() {
   const rows = getFilteredRecords();
   const A = buildAnalytics(rows);
@@ -849,15 +864,89 @@ function renderAll() {
 
 function renderKpiCards(A) {
   const k = calcKpis(A.totals);
-  const fpyCls = A.totals.prod > 0 && k.fpy < 0.97 ? "color:var(--amber)" : "color:var(--green)";
+  const fpyColor = A.totals.prod > 0 && k.fpy < 0.97 ? "#d97706" : "#16a34a";
   document.getElementById("kpiRow").innerHTML = `
-    <div class="kpi"><div class="k-label">Production Qty</div><div class="k-val">${fmtInt(A.totals.prod)}</div><div class="k-sub">${A.dates.length} Days · ${A.lines.length} Lines</div></div>
-    <div class="kpi"><div class="k-label">Total Defects</div><div class="k-val">${fmtInt(A.totals.def)}</div><div class="k-sub">Pending Repair: ${fmtInt(A.totals.pending)}</div></div>
-    <div class="kpi"><div class="k-label">Overall FPY</div><div class="k-val" style="${fpyCls}">${fmtPct(k.fpy)}</div><div class="k-sub">Total Rej: ${fmtPct(k.rejRate)}</div></div>
-    <div class="kpi"><div class="k-label">Process Defects</div><div class="k-val">${fmtInt(A.totals.proc)}</div><div class="k-sub">${fmtPct(k.procRate)}</div></div>
-    <div class="kpi"><div class="k-label">RMD Defects</div><div class="k-val">${fmtInt(A.totals.rmd)}</div><div class="k-sub">${fmtPct(k.rmdRate)}</div></div>
-    <div class="kpi"><div class="k-label">SMT Defects</div><div class="k-val">${fmtInt(A.totals.smt)}</div><div class="k-sub">${fmtPct(k.smtRate)}</div></div>
+    <div class="kpi" style="--kpi-c:#0284c7"><div class="k-label">Production Qty</div><div class="k-val">${fmtInt(A.totals.prod)}</div><div class="k-sub">${A.dates.length} Days · ${A.lines.length} Lines</div></div>
+    <div class="kpi" style="--kpi-c:#e11d48"><div class="k-label">Total Defects</div><div class="k-val" style="color:#be123c">${fmtInt(A.totals.def)}</div><div class="k-sub">Pending Repair: ${fmtInt(A.totals.pending)}</div></div>
+    <div class="kpi" style="--kpi-c:${fpyColor}"><div class="k-label">Overall FPY</div><div class="k-val" style="color:${fpyColor}">${fmtPct(k.fpy)}</div><div class="k-sub">Total Rej: ${fmtPct(k.rejRate)}</div></div>
+    <div class="kpi" style="--kpi-c:#4f46e5"><div class="k-label">Process Defects</div><div class="k-val" style="color:#4338ca">${fmtInt(A.totals.proc)}</div><div class="k-sub">${fmtPct(k.procRate)}</div></div>
+    <div class="kpi" style="--kpi-c:#ea580c"><div class="k-label">RMD Defects</div><div class="k-val" style="color:#c2410c">${fmtInt(A.totals.rmd)}</div><div class="k-sub">${fmtPct(k.rmdRate)}</div></div>
+    <div class="kpi" style="--kpi-c:#9333ea"><div class="k-label">SMT Defects</div><div class="k-val" style="color:#7e22ce">${fmtInt(A.totals.smt)}</div><div class="k-sub">${fmtPct(k.smtRate)}</div></div>
   `;
+}
+
+function buildChartConfigs(A) {
+  const lineLabels = A.lines.map(l => `Line ${l}`);
+  const lineFpys = A.lines.map(l => +(calcKpis(A.byLine[l]).fpy * 100).toFixed(2));
+  const top10 = A.allDefectNames.slice(0, 10);
+  const lightGrid = "rgba(15, 23, 42, 0.08)";
+  const tickColor = "#334155";
+
+  return {
+    fpy: {
+      type: "bar",
+      data: {
+        labels: lineLabels,
+        datasets: [{ label: "FPY %", data: lineFpys, borderRadius: 6, backgroundColor: lineFpys.map(v => v < 97 ? "#ef4444" : "#22c55e") }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { ticks: { color: tickColor }, grid: { display: false } },
+          y: { min: Math.max(0, Math.floor(Math.min(...lineFpys, 90) - 5)), max: 100, ticks: { color: tickColor }, grid: { color: lightGrid } }
+        },
+        plugins: { legend: { display: false } }
+      }
+    },
+    trend: {
+      type: "line",
+      data: {
+        labels: A.dates.map(fmtShortDate),
+        datasets: [
+          { label: "Rejection %", data: A.dates.map(d => +(calcKpis(A.byDate[d]).rejRate * 100).toFixed(2)), borderColor: "#2563eb", backgroundColor: "#2563eb", borderWidth: 3, tension: 0.28, yAxisID: "y" },
+          { label: "Total Defects", data: A.dates.map(d => A.byDate[d].def), borderColor: "#f59e0b", backgroundColor: "rgba(245,158,11,0.18)", fill: true, borderWidth: 2, tension: 0.28, yAxisID: "y1" }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { ticks: { color: tickColor }, grid: { color: lightGrid } },
+          y: { position: "left", ticks: { color: tickColor }, grid: { color: lightGrid }, title: { display: true, text: "Rej %", color: tickColor } },
+          y1: { position: "right", ticks: { color: tickColor }, grid: { drawOnChartArea: false }, title: { display: true, text: "Qty", color: tickColor } }
+        }
+      }
+    },
+    cat: {
+      type: "bar",
+      data: {
+        labels: lineLabels,
+        datasets: [
+          { label: "Process", data: A.lines.map(l => A.byLine[l].proc), backgroundColor: "#0ea5e9" },
+          { label: "RMD", data: A.lines.map(l => A.byLine[l].rmd), backgroundColor: "#f97316" },
+          { label: "SMT", data: A.lines.map(l => A.byLine[l].smt), backgroundColor: "#8b5cf6" }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { stacked: true, ticks: { color: tickColor }, grid: { display: false } },
+          y: { stacked: true, ticks: { color: tickColor }, grid: { color: lightGrid } }
+        }
+      }
+    },
+    pareto: {
+      type: "bar",
+      data: {
+        labels: top10,
+        datasets: [{ label: "Defect Qty", data: top10.map(d => A.defectPareto[d]), borderRadius: 5, backgroundColor: ["#4f46e5","#2563eb","#0284c7","#0d9488","#16a34a","#ca8a04","#ea580c","#dc2626","#db2777","#9333ea"] }]
+      },
+      options: {
+        indexAxis: "y", responsive: true, maintainAspectRatio: false,
+        scales: { x: { ticks: { color: tickColor }, grid: { color: lightGrid } }, y: { ticks: { color: tickColor }, grid: { display: false } } },
+        plugins: { legend: { display: false } }
+      }
+    }
+  };
 }
 
 function renderDashboard(root, A) {
@@ -869,42 +958,11 @@ function renderDashboard(root, A) {
       <div class="card"><h3>Top 10 Defects Pareto</h3><div class="chart-box"><canvas id="cPareto"></canvas></div></div>
     </div>
   `;
-  const lineLabels = A.lines.map(l => `Line ${l}`);
-  const lineFpys = A.lines.map(l => +(calcKpis(A.byLine[l]).fpy * 100).toFixed(2));
-  state.charts.cLineFpy = new Chart(document.getElementById("cLineFpy"), {
-    type: "bar",
-    data: { labels: lineLabels, datasets: [{ label: "FPY %", data: lineFpys, backgroundColor: lineFpys.map(v => v < 97 ? "rgba(239,68,68,0.75)" : "rgba(34,197,94,0.75)") }] },
-    options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: Math.max(0, Math.floor(Math.min(...lineFpys, 90) - 5)), max: 100 } }, plugins: { legend: { display: false } } }
-  });
-  state.charts.cDailyTrend = new Chart(document.getElementById("cDailyTrend"), {
-    type: "line",
-    data: {
-      labels: A.dates.map(fmtShortDate),
-      datasets: [
-        { label: "Rejection %", data: A.dates.map(d => +(calcKpis(A.byDate[d]).rejRate * 100).toFixed(2)), borderColor: "#38bdf8", tension: 0.25, yAxisID: "y" },
-        { label: "Total Defects", data: A.dates.map(d => A.byDate[d].def), borderColor: "#f59e0b", backgroundColor: "rgba(245,158,11,0.15)", fill: true, tension: 0.25, yAxisID: "y1" }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false, scales: { y: { position: "left", title: { display: true, text: "Rej %" } }, y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "Qty" } } } }
-  });
-  state.charts.cCatStack = new Chart(document.getElementById("cCatStack"), {
-    type: "bar",
-    data: {
-      labels: lineLabels,
-      datasets: [
-        { label: "Process", data: A.lines.map(l => A.byLine[l].proc), backgroundColor: "#38bdf8" },
-        { label: "RMD", data: A.lines.map(l => A.byLine[l].rmd), backgroundColor: "#f59e0b" },
-        { label: "SMT", data: A.lines.map(l => A.byLine[l].smt), backgroundColor: "#a855f7" }
-      ]
-    },
-    options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
-  });
-  const top10 = A.allDefectNames.slice(0, 10);
-  state.charts.cPareto = new Chart(document.getElementById("cPareto"), {
-    type: "bar",
-    data: { labels: top10, datasets: [{ label: "Defect Qty", data: top10.map(d => A.defectPareto[d]), backgroundColor: "#6366f1" }] },
-    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-  });
+  const cfgs = buildChartConfigs(A);
+  state.charts.cLineFpy = new Chart(document.getElementById("cLineFpy"), cfgs.fpy);
+  state.charts.cDailyTrend = new Chart(document.getElementById("cDailyTrend"), cfgs.trend);
+  state.charts.cCatStack = new Chart(document.getElementById("cCatStack"), cfgs.cat);
+  state.charts.cPareto = new Chart(document.getElementById("cPareto"), cfgs.pareto);
 }
 
 function renderLineSummary(root, A) {
@@ -1166,313 +1224,461 @@ function renderRawData(root, rows) {
   `;
 }
 
-// ===================== EXCEL EXPORT WITH FULL HYPERLINKS & STYLING =====================
-const B_THIN = { top:{style:"thin"}, bottom:{style:"thin"}, left:{style:"thin"}, right:{style:"thin"} };
-const S_TITLE = { font: { bold: true, sz: 14, color: { rgb: "1F4E79" } } };
-const S_HDR_PINK = { fill: { fgColor: { rgb: "F4CCCC" } }, font: { bold: true }, border: B_THIN, alignment: { vertical: "center" } };
-const S_PEACH = { fill: { fgColor: { rgb: "FCE4D6" } }, font: { bold: true }, border: B_THIN };
-const S_BLUE = { fill: { fgColor: { rgb: "D9E1F2" } }, border: B_THIN };
-const S_BLUE_BOLD = { fill: { fgColor: { rgb: "D9E1F2" } }, font: { bold: true }, border: B_THIN };
-const S_YELLOW = { fill: { fgColor: { rgb: "FFFF00" } }, font: { bold: true }, border: B_THIN };
-const S_GREEN = { fill: { fgColor: { rgb: "E2EFDA" } }, font: { bold: true }, border: B_THIN };
-const S_CRIT = { fill: { fgColor: { rgb: "FFC7CE" } }, font: { bold: true, color: { rgb: "9C0006" } }, border: B_THIN };
-const S_OK = { fill: { fgColor: { rgb: "C6EFCE" } }, font: { bold: true, color: { rgb: "006100" } }, border: B_THIN };
-const S_CELL = { border: B_THIN, alignment: { vertical: "top" } };
-const S_WRAP = { border: B_THIN, alignment: { wrapText: true, vertical: "top" } };
-const S_LINK = { font: { bold: true, underline: true, color: { rgb: "0563C1" } }, alignment: { vertical: "center" } };
-const S_LINK_CELL = { font: { bold: true, underline: true, color: { rgb: "0563C1" } }, border: B_THIN, alignment: { vertical: "center" } };
+// ===================== EXCELJS EXPORT (ALL HYPERLINKS + CHART IMAGES) =====================
+const EX_THIN = { top:{style:"thin"}, left:{style:"thin"}, bottom:{style:"thin"}, right:{style:"thin"} };
+const exFill = rgb => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + rgb } });
+const F_TITLE = { bold: true, size: 14, color: { argb: "FF1F4E79" } };
+const F_BOLD = { bold: true, color: { argb: "FF0F172A" } };
+const F_LINK = { bold: true, underline: true, color: { argb: "FF0563C1" } };
 
-function styleCell(ws, r, c, style, numFmt) {
-  const addr = XLSX.utils.encode_cell({ r, c });
-  if (!ws[addr]) ws[addr] = { t: "s", v: "" };
-  ws[addr].s = style;
-  if (numFmt) ws[addr].z = numFmt;
+function makeFormulaLink(cell, text, targetSheet, targetCell = "A1", extraFill = null, hasBorder = false) {
+  const safeSheet = String(targetSheet).replace(/'/g, "''");
+  const safeText = String(text).replace(/"/g, '""');
+  cell.value = { formula: `HYPERLINK("#'${safeSheet}'!${targetCell}","${safeText}")`, result: String(text) };
+  cell.font = F_LINK;
+  if (extraFill) cell.fill = exFill(extraFill);
+  if (hasBorder) cell.border = EX_THIN;
+  cell.alignment = { vertical: "middle" };
 }
 
-function setLink(ws, r, c, text, targetSheet, targetCell = "A1", style = S_LINK) {
-  const addr = XLSX.utils.encode_cell({ r, c });
-  ws[addr] = { t: "s", v: text, s: style, l: { Target: `#'${targetSheet}'!${targetCell}` } };
+function renderOffscreenChartPng(cfg, w = 880, h = 420) {
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const bgPlugin = {
+    id: "whiteBg",
+    beforeDraw(chart) {
+      const c = chart.ctx;
+      c.save(); c.fillStyle = "#ffffff"; c.fillRect(0, 0, chart.width, chart.height); c.restore();
+    }
+  };
+  const clone = JSON.parse(JSON.stringify(cfg));
+  clone.options = { ...(clone.options || {}), responsive: false, animation: false };
+  const ch = new Chart(ctx, { ...clone, plugins: [bgPlugin] });
+  const dataUrl = canvas.toDataURL("image/png");
+  ch.destroy();
+  return dataUrl;
 }
 
-function exportMasterWorkbook() {
+async function exportMasterWorkbook() {
   const rows = getFilteredRecords();
   if (!rows.length) return alert("No records to export. Upload Buds Excel or refresh feed first.");
+  if (typeof ExcelJS === "undefined") return alert("ExcelJS library still loading. Please try again in 2 seconds.");
+
+  toast("Building Master Quality Report with all hyperlinks & charts...");
   const A = buildAnalytics(rows);
-  const wb = XLSX.utils.book_new();
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "Califonix Buds Quality Tool";
+  wb.created = new Date();
+
   const lineSheetNames = A.lines.map(l => safeSheetName(l));
+  const navSheets = [
+    "Overall Model Summary", "Overall Line Summary", "Defect Monitoring",
+    "Stage-Wise Reports", "Line & Date Defect Review", "Line Wise Top 5 Defects",
+    "Dashboard Charts", "Top Defects", ...lineSheetNames
+  ];
 
-  // 1. Index Sheet
-  const idxAoa = [[], [], [], ["Master Quality Report Navigation"], []];
-  const navSheets = ["Overall Model Summary", "Overall Line Summary", "Defect Monitoring", "Stage-Wise Reports", "Line & Date Defect Review", "Line Wise Top 5 Defects", "Top Defects", ...lineSheetNames];
-  navSheets.forEach(s => idxAoa.push([`▶ Go to: ${s}`]));
-  const wsIdx = XLSX.utils.aoa_to_sheet(idxAoa);
-  styleCell(wsIdx, 3, 0, S_TITLE);
-  navSheets.forEach((s, i) => setLink(wsIdx, 5 + i, 0, `▶ Go to: ${s}`, s, "A1", S_LINK));
-  wsIdx["!cols"] = [{ wch: 44 }];
-  XLSX.utils.book_append_sheet(wb, wsIdx, "Index");
+  // Create sheets in exact reference order
+  const wsIdx = wb.addWorksheet("Index");
+  const wsStage = wb.addWorksheet("Stage-Wise Reports");
+  const wsModSum = wb.addWorksheet("Overall Model Summary");
+  const wsLineSum = wb.addWorksheet("Overall Line Summary");
+  const wsMon = wb.addWorksheet("Defect Monitoring");
+  const wsRev = wb.addWorksheet("Line & Date Defect Review");
+  const wsTop5 = wb.addWorksheet("Line Wise Top 5 Defects");
+  const wsCharts = wb.addWorksheet("Dashboard Charts");
+  const wsTopDef = wb.addWorksheet("Top Defects");
+  const lineSheetsMap = {};
+  A.lines.forEach(l => { lineSheetsMap[l] = wb.addWorksheet(safeSheetName(l)); });
 
-  // 2. Stage-Wise Reports
-  const stageAoa = [[], ["", "", "", "Stage-Wise Model Summary Reports"], ["", "", "", "🔙 Back to Index"], []];
-  const stMerges = [], stStyleRows = [];
+  // 1. INDEX
+  wsIdx.getCell(4, 1).value = "Master Quality Report Navigation";
+  wsIdx.getCell(4, 1).font = F_TITLE;
+  navSheets.forEach((s, i) => {
+    makeFormulaLink(wsIdx.getCell(6 + i, 1), `▶ Go to: ${s}`, s, "A1");
+  });
+  wsIdx.getColumn(1).width = 44;
+
+  // 2. STAGE-WISE REPORTS (build first so we know exact modelRowMap)
+  const modelRowMap = {};
+  wsStage.getCell(2, 4).value = "Stage-Wise Model Summary Reports";
+  wsStage.getCell(2, 4).font = F_TITLE;
+  makeFormulaLink(wsStage.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+
   const stageByModel = {};
   Object.values(A.stageDefectModel).forEach(x => (stageByModel[x.model] ||= []).push(x));
+
+  let sr = 5;
   for (const m of A.models) {
     const mo = A.byModel[m], mk = calcKpis(mo);
-    const rModel = stageAoa.length;
-    stageAoa.push(["Model", m, "", "", ""]);
-    stMerges.push({ s:{r:rModel,c:1}, e:{r:rModel,c:4} });
-    const rKpi = stageAoa.length;
-    stageAoa.push([`Input: ${fmtInt(mo.prod)}`, "", `Rej Rate: ${fmtPct(mk.rejRate)}`, `FPY: ${fmtPct(mk.fpy)}`, ""]);
-    stMerges.push({ s:{r:rKpi,c:0}, e:{r:rKpi,c:1} }, { s:{r:rKpi,c:3}, e:{r:rKpi,c:4} });
-    const rHdr = stageAoa.length;
-    stageAoa.push(["Stage", "Defect Name", "Total Defect Qty", "Total Defect Rate", "Analysis"]);
+    modelRowMap[m] = sr;
+    wsStage.getCell(sr, 1).value = "Model";
+    wsStage.getCell(sr, 2).value = m;
+    wsStage.mergeCells(sr, 2, sr, 5);
+    for (let c = 1; c <= 5; c++) {
+      const cl = wsStage.getCell(sr, c);
+      cl.fill = exFill("FFFF00"); cl.font = F_BOLD; cl.border = EX_THIN;
+    }
+    sr++;
+
+    wsStage.getCell(sr, 1).value = `Input: ${mo.prod}`;
+    wsStage.mergeCells(sr, 1, sr, 2);
+    wsStage.getCell(sr, 3).value = `Rej Rate:\n${fmtPct(mk.rejRate)}`;
+    wsStage.getCell(sr, 4).value = `FPY: ${fmtPct(mk.fpy)}`;
+    wsStage.mergeCells(sr, 4, sr, 5);
+    for (let c = 1; c <= 5; c++) {
+      const cl = wsStage.getCell(sr, c);
+      cl.fill = (c >= 4 && mo.prod > 0 && mk.fpy < 0.97) ? exFill("FFC7CE") : exFill("D9E1F2");
+      cl.font = F_BOLD; cl.border = EX_THIN; cl.alignment = { wrapText: true, vertical: "middle" };
+    }
+    sr++;
+
+    ["Stage", "Defect Name", "Total Defect Qty", "Total Defect Rate", "Analysis"].forEach((h, i) => {
+      const cl = wsStage.getCell(sr, i + 1);
+      cl.value = h; cl.fill = exFill("FFFF00"); cl.font = F_BOLD; cl.border = EX_THIN;
+    });
+    sr++;
+
     const items = (stageByModel[m] || []).sort((a, b) => b.qty - a.qty);
     const stTotals = {};
     items.forEach(x => { stTotals[x.stage] = (stTotals[x.stage] || 0) + x.qty; });
     const stages = Object.keys(stTotals).sort((a, b) => stTotals[b] - stTotals[a]);
-    const dataRows = [];
     for (const st of stages) {
       const sub = items.filter(x => x.stage === st);
-      const startR = stageAoa.length;
+      const startR = sr;
       sub.forEach((x, idx) => {
-        dataRows.push(stageAoa.length);
-        stageAoa.push([idx === 0 ? st : "", x.defect, x.qty, mo.prod > 0 ? x.qty / mo.prod : 0, x.issue]);
+        if (idx === 0) wsStage.getCell(sr, 1).value = st || "-";
+        wsStage.getCell(sr, 2).value = x.defect;
+        wsStage.getCell(sr, 3).value = x.qty; wsStage.getCell(sr, 3).numFmt = "#,##0";
+        wsStage.getCell(sr, 4).value = mo.prod > 0 ? x.qty / mo.prod : 0; wsStage.getCell(sr, 4).numFmt = "0.00%";
+        wsStage.getCell(sr, 5).value = x.issue;
+        for (let c = 1; c <= 5; c++) wsStage.getCell(sr, c).border = EX_THIN;
+        sr++;
       });
-      if (sub.length > 1) stMerges.push({ s:{r:startR,c:0}, e:{r:startR+sub.length-1,c:0} });
+      if (sub.length > 1) wsStage.mergeCells(startR, 1, sr - 1, 1);
+      wsStage.getCell(startR, 1).alignment = { vertical: "middle", horizontal: "center" };
+      wsStage.getCell(startR, 1).font = F_BOLD;
     }
-    stStyleRows.push({ rModel, rKpi, rHdr, dataRows, fpy: mk.fpy, prod: mo.prod });
-    stageAoa.push([], []);
+    sr += 2;
   }
-  const wsStage = XLSX.utils.aoa_to_sheet(stageAoa);
-  styleCell(wsStage, 1, 3, S_TITLE);
-  setLink(wsStage, 2, 3, "🔙 Back to Index", "Index", "A1", S_LINK);
-  stStyleRows.forEach(b => {
-    for (let c = 0; c < 5; c++) {
-      styleCell(wsStage, b.rModel, c, S_BLUE_BOLD);
-      styleCell(wsStage, b.rKpi, c, (c >= 3 && b.prod > 0 && b.fpy < 0.97) ? S_CRIT : S_PEACH);
-      styleCell(wsStage, b.rHdr, c, S_HDR_PINK);
-    }
-    b.dataRows.forEach(r => {
-      for (let c = 0; c < 5; c++) styleCell(wsStage, r, c, S_CELL, c === 2 ? "#,##0" : (c === 3 ? "0.00%" : undefined));
+  wsStage.columns = [{ width: 12 }, { width: 24 }, { width: 18 }, { width: 18 }, { width: 28 }];
+
+  // 3 & 4. OVERALL MODEL SUMMARY & OVERALL LINE SUMMARY
+  function fillMatrixWorksheet(ws, title, colKeys, objMap, mode) {
+    ws.getCell(2, 4).value = title; ws.getCell(2, 4).font = F_TITLE;
+    makeFormulaLink(ws.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+
+    const hdrCols = mode === "line" ? ["Dec", ...colKeys] : colKeys;
+    ws.getCell(5, 1).value = "Category";
+    ws.getCell(5, 1).fill = exFill("F4CCCC"); ws.getCell(5, 1).font = F_BOLD; ws.getCell(5, 1).border = EX_THIN;
+
+    hdrCols.forEach((k, i) => {
+      const c = i + 2;
+      const cell = ws.getCell(5, c);
+      if (mode === "model") {
+        makeFormulaLink(cell, k, "Stage-Wise Reports", `A${modelRowMap[k] || 1}`, "F4CCCC", true);
+      } else if (mode === "line" && k !== "Dec") {
+        makeFormulaLink(cell, Number(k) || k, safeSheetName(k), "A1", "F4CCCC", true);
+      } else {
+        cell.value = k; cell.fill = exFill("F4CCCC"); cell.font = F_BOLD; cell.border = EX_THIN;
+      }
     });
-  });
-  wsStage["!merges"] = stMerges;
-  wsStage["!cols"] = [{wch:14},{wch:24},{wch:18},{wch:18},{wch:28}];
-  XLSX.utils.book_append_sheet(wb, wsStage, "Stage-Wise Reports");
+    const totCol = hdrCols.length + 2;
+    ws.getCell(5, totCol).value = "Total";
+    ws.getCell(5, totCol).fill = exFill("F4CCCC"); ws.getCell(5, totCol).font = F_BOLD; ws.getCell(5, totCol).border = EX_THIN;
 
-  // 3 & 4. Overall Model Summary & Overall Line Summary
-  function buildMatrixSheet(title, colKeys, objMap, isLine = false) {
-    const aoa = [[], ["", "", "", title], ["", "", "", "🔙 Back to Index"], [],
-      ["Category", ...colKeys.map(k => isLine ? (Number(k) || k) : k), "Total"],
-      ["Production Qty", ...colKeys.map(k => objMap[k].prod), A.totals.prod],
-      ["Process Defect Qty", ...colKeys.map(k => objMap[k].proc), A.totals.proc],
-      ["RMD Defect Qty", ...colKeys.map(k => objMap[k].rmd), A.totals.rmd],
-      ["SMT Defect Qty", ...colKeys.map(k => objMap[k].smt), A.totals.smt],
-      ["Total Defects Qty", ...colKeys.map(k => objMap[k].def), A.totals.def],
-      ["Process Rej. Rate%", ...colKeys.map(k => calcKpis(objMap[k]).procRate), calcKpis(A.totals).procRate],
-      ["RMD Rej. Rate%", ...colKeys.map(k => calcKpis(objMap[k]).rmdRate), calcKpis(A.totals).rmdRate],
-      ["SMT Rej. Rate%", ...colKeys.map(k => calcKpis(objMap[k]).smtRate), calcKpis(A.totals).smtRate],
-      ["Total Rejection Rate%", ...colKeys.map(k => calcKpis(objMap[k]).rejRate), calcKpis(A.totals).rejRate],
-      ["FPY", ...colKeys.map(k => calcKpis(objMap[k]).fpy), calcKpis(A.totals).fpy]
+    const specs = [
+      [6, "Production Qty", o => o.prod, "FCE4D6", "#,##0"],
+      [7, "Process Defect Qty", o => o.proc, "D9E1F2", "#,##0"],
+      [8, "RMD Defect Qty", o => o.rmd, "D9E1F2", "#,##0"],
+      [9, "SMT Defect Qty", o => o.smt, "D9E1F2", "#,##0"],
+      [10, "Total Defects Qty", o => o.def, "D9E1F2", "#,##0"],
+      [11, "Process Rej. Rate%", o => calcKpis(o).procRate, "FFFF00", "0.00%"],
+      [12, "RMD Rej. Rate%", o => calcKpis(o).rmdRate, "FFFF00", "0.00%"],
+      [13, "SMT Rej. Rate%", o => calcKpis(o).smtRate, "FFFF00", "0.00%"],
+      [14, "Total Rejection Rate%", o => calcKpis(o).rejRate, "FFFF00", "0.00%"],
+      [15, "FPY", o => calcKpis(o).fpy, "FFFF00", "0.00%"]
     ];
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    styleCell(ws, 1, 3, S_TITLE);
-    setLink(ws, 2, 3, "🔙 Back to Index", "Index", "A1", S_LINK);
-    const totalCols = colKeys.length + 2;
-    for (let c = 0; c < totalCols; c++) {
-      if (isLine && c > 0 && c < totalCols - 1) {
-        const lName = safeSheetName(colKeys[c - 1]);
-        setLink(ws, 4, c, Number(colKeys[c - 1]) || colKeys[c - 1], lName, "A1", { ...S_HDR_PINK, font: { bold: true, underline: true, color: { rgb: "0563C1" } } });
-      } else {
-        styleCell(ws, 4, c, S_HDR_PINK);
-      }
-      styleCell(ws, 5, c, S_PEACH, c > 0 ? "#,##0" : undefined);
-      for (let r = 6; r <= 9; r++) styleCell(ws, r, c, S_BLUE, c > 0 ? "#,##0" : undefined);
-      for (let r = 10; r <= 14; r++) styleCell(ws, r, c, S_YELLOW, c > 0 ? "0.00%" : undefined);
-    }
-    ws["!cols"] = [{wch:22}, ...colKeys.map(() => ({wch:15})), {wch:14}];
-    return ws;
+    specs.forEach(([r, lbl, fn, fillHex, nf]) => {
+      const c1 = ws.getCell(r, 1);
+      c1.value = lbl; c1.fill = exFill(fillHex); c1.font = F_BOLD; c1.border = EX_THIN;
+      hdrCols.forEach((k, i) => {
+        const o = (k === "Dec") ? A.totals : objMap[k];
+        const cell = ws.getCell(r, i + 2);
+        cell.value = fn(o); cell.fill = exFill(fillHex); cell.border = EX_THIN; cell.numFmt = nf;
+        if (r === 6 || r >= 10) cell.font = F_BOLD;
+      });
+      const tc = ws.getCell(r, totCol);
+      tc.value = fn(A.totals); tc.fill = exFill(fillHex); tc.font = F_BOLD; tc.border = EX_THIN; tc.numFmt = nf;
+    });
+    ws.columns = [{ width: 22 }, ...hdrCols.map(() => ({ width: 15 })), { width: 14 }];
   }
-  XLSX.utils.book_append_sheet(wb, buildMatrixSheet("Overall Model Summary", A.models, A.byModel, false), "Overall Model Summary");
-  XLSX.utils.book_append_sheet(wb, buildMatrixSheet("Overall Line Summary", A.lines, A.byLine, true), "Overall Line Summary");
+  fillMatrixWorksheet(wsModSum, "Overall Model Summary", A.models, A.byModel, "model");
+  fillMatrixWorksheet(wsLineSum, "Overall Line Summary", A.lines, A.byLine, "line");
 
-  // 5. Defect Monitoring
-  const monAoa = [[], ["", "", "", "Defect Monitoring"], ["", "", "", "🔙 Back to Index"], [],
-    ["Defect Monitoring", ...A.dates.map(fmtShortDate), "Total"],
-    ...A.lines.map(l => [Number(l)||l, ...A.dates.map(d => A.byLineDate[`${l}|${d}`]?.def || 0), A.byLine[l].def]),
-    ["Total Defects", ...A.dates.map(d => A.byDate[d].def), A.totals.def],
-    ["Total Prod", ...A.dates.map(d => A.byDate[d].prod), A.totals.prod],
-    ["Def Percentage", ...A.dates.map(d => calcKpis(A.byDate[d]).rejRate), calcKpis(A.totals).rejRate],
-    ["Line FPY", ...A.dates.map(d => calcKpis(A.byDate[d]).fpy), calcKpis(A.totals).fpy]
-  ];
-  const wsMon = XLSX.utils.aoa_to_sheet(monAoa);
-  styleCell(wsMon, 1, 3, S_TITLE);
-  setLink(wsMon, 2, 3, "🔙 Back to Index", "Index", "A1", S_LINK);
-  const monLast = 5 + A.lines.length;
-  for (let c = 0; c < A.dates.length + 2; c++) {
-    styleCell(wsMon, 4, c, c === 0 ? S_BLUE_BOLD : S_HDR_PINK);
-    for (let r = 5; r < monLast; r++) {
-      if (c === 0) {
-        const lName = safeSheetName(A.lines[r - 5]);
-        setLink(wsMon, r, 0, Number(A.lines[r - 5]) || A.lines[r - 5], lName, "A1", S_LINK_CELL);
-      } else {
-        styleCell(wsMon, r, c, S_CELL, "#,##0");
-      }
-    }
-    styleCell(wsMon, monLast, c, S_GREEN, c > 0 ? "#,##0" : undefined);
-    styleCell(wsMon, monLast + 1, c, S_GREEN, c > 0 ? "#,##0" : undefined);
-    styleCell(wsMon, monLast + 2, c, S_GREEN, c > 0 ? "0.00%" : undefined);
-    styleCell(wsMon, monLast + 3, c, S_GREEN, c > 0 ? "0.00%" : undefined);
-  }
-  wsMon["!cols"] = [{wch:18}, ...A.dates.map(() => ({wch:11})), {wch:12}];
-  XLSX.utils.book_append_sheet(wb, wsMon, "Defect Monitoring");
+  // 5. DEFECT MONITORING
+  wsMon.getCell(2, 4).value = "Defect Monitoring"; wsMon.getCell(2, 4).font = F_TITLE;
+  makeFormulaLink(wsMon.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+  wsMon.getCell(5, 1).value = "Defect Monitoring";
+  wsMon.getCell(5, 1).fill = exFill("D9E1F2"); wsMon.getCell(5, 1).font = F_BOLD; wsMon.getCell(5, 1).border = EX_THIN;
+  A.dates.forEach((d, i) => {
+    const cl = wsMon.getCell(5, i + 2);
+    cl.value = fmtShortDate(d); cl.fill = exFill("F4CCCC"); cl.font = F_BOLD; cl.border = EX_THIN;
+  });
+  const monTotCol = A.dates.length + 2;
+  wsMon.getCell(5, monTotCol).value = "Total";
+  wsMon.getCell(5, monTotCol).fill = exFill("F4CCCC"); wsMon.getCell(5, monTotCol).font = F_BOLD; wsMon.getCell(5, monTotCol).border = EX_THIN;
 
-  // 6. Line & Date Defect Review
+  A.lines.forEach((l, li) => {
+    const r = 6 + li;
+    makeFormulaLink(wsMon.getCell(r, 1), Number(l) || l, safeSheetName(l), "A1", null, true);
+    A.dates.forEach((d, di) => {
+      const ld = A.byLineDate[`${l}|${d}`];
+      const cl = wsMon.getCell(r, di + 2);
+      cl.value = ld ? ld.def : 0; cl.numFmt = "#,##0"; cl.border = EX_THIN;
+      if (ld && ld.prod > 0 && calcKpis(ld).fpy < 0.97) cl.fill = exFill("FFC7CE");
+    });
+    const tc = wsMon.getCell(r, monTotCol);
+    tc.value = A.byLine[l].def; tc.numFmt = "#,##0"; tc.font = F_BOLD; tc.border = EX_THIN;
+  });
+  const mBase = 6 + A.lines.length;
+  [
+    [mBase, "Total Defects", d => A.byDate[d].def, A.totals.def, "#,##0"],
+    [mBase + 1, "Total Prod", d => A.byDate[d].prod, A.totals.prod, "#,##0"],
+    [mBase + 2, "Def Percentage", d => calcKpis(A.byDate[d]).rejRate, calcKpis(A.totals).rejRate, "0.00%"],
+    [mBase + 3, "Line FPY", d => calcKpis(A.byDate[d]).fpy, calcKpis(A.totals).fpy, "0.00%"]
+  ].forEach(([r, lbl, fnD, totVal, nf]) => {
+    const c1 = wsMon.getCell(r, 1);
+    c1.value = lbl; c1.fill = exFill("E2EFDA"); c1.font = F_BOLD; c1.border = EX_THIN;
+    A.dates.forEach((d, di) => {
+      const cl = wsMon.getCell(r, di + 2);
+      cl.value = fnD(d); cl.fill = exFill("E2EFDA"); cl.font = F_BOLD; cl.border = EX_THIN; cl.numFmt = nf;
+    });
+    const tc = wsMon.getCell(r, monTotCol);
+    tc.value = totVal; tc.fill = exFill("E2EFDA"); tc.font = F_BOLD; tc.border = EX_THIN; tc.numFmt = nf;
+  });
+  wsMon.columns = [{ width: 18 }, ...A.dates.map(() => ({ width: 11 })), { width: 12 }];
+
+  // 6. LINE & DATE DEFECT REVIEW
+  const lineDateReviewRow = {};
+  wsRev.getCell(2, 4).value = "Line & Date Defect Review & Improvement Report"; wsRev.getCell(2, 4).font = F_TITLE;
+  makeFormulaLink(wsRev.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+  wsRev.getCell(5, 1).value = "Reference: Line & Date Quality Review (Process, RMD, SMT Defects, Causes & CAPA Improvement Actions)";
+  wsRev.mergeCells(5, 1, 5, 13);
+  wsRev.getCell(5, 1).fill = exFill("D9E1F2"); wsRev.getCell(5, 1).font = F_BOLD; wsRev.getCell(5, 1).border = EX_THIN;
+
+  ["Line","Date","Input Qty","Process Defect","RMD Defect","SMT Defect","Total Defect","Rej Rate%","FPY (Yield%)","Defect Causes / Root Cause Analysis","Review Findings & Improvement Actions (CAPA)","Review Status","Line Report Link"].forEach((h, i) => {
+    const cl = wsRev.getCell(6, i + 1);
+    cl.value = h; cl.fill = exFill("F4CCCC"); cl.font = F_BOLD; cl.border = EX_THIN;
+  });
+
   const ldList = Object.values(A.byLineDate).sort((a, b) => Number(a.line) - Number(b.line) || a.date.localeCompare(b.date));
-  const revAoa = [[], ["", "", "", "Line & Date Defect Review & Improvement Report"], ["", "", "", "🔙 Back to Index"], [],
-    ["Reference: Line & Date Quality Review (Process, RMD, SMT Defects, Causes & CAPA Improvement Actions)"],
-    ["Line", "Date", "Input Qty", "Process Defect", "RMD Defect", "SMT Defect", "Total Defect", "Rej Rate%", "FPY (Yield%)", "Defect Causes / Root Cause Analysis", "Review Findings & Improvement Actions (CAPA)", "Review Status", "Line Report Link"]
-  ];
+  let rr = 7;
   ldList.forEach(ld => {
-    const k = calcKpis(ld), rm = getReviewMeta(ld);
-    revAoa.push([Number(ld.line)||ld.line, fmtShortDate(ld.date), ld.prod, ld.proc, ld.rmd, ld.smt, ld.def, k.rejRate, k.fpy, rm.causes, rm.capa, rm.status, `▶ Go to ${ld.line}`]);
+    lineDateReviewRow[`${ld.line}|${ld.date}`] = rr;
+    const k = calcKpis(ld), rm = getReviewMeta(ld), lSheet = safeSheetName(ld.line);
+    makeFormulaLink(wsRev.getCell(rr, 1), Number(ld.line) || ld.line, lSheet, "A1", null, true);
+    wsRev.getCell(rr, 2).value = fmtShortDate(ld.date);
+    wsRev.getCell(rr, 3).value = ld.prod; wsRev.getCell(rr, 3).numFmt = "#,##0";
+    wsRev.getCell(rr, 4).value = ld.proc; wsRev.getCell(rr, 4).numFmt = "#,##0";
+    wsRev.getCell(rr, 5).value = ld.rmd; wsRev.getCell(rr, 5).numFmt = "#,##0";
+    wsRev.getCell(rr, 6).value = ld.smt; wsRev.getCell(rr, 6).numFmt = "#,##0";
+    wsRev.getCell(rr, 7).value = ld.def; wsRev.getCell(rr, 7).numFmt = "#,##0";
+    wsRev.getCell(rr, 8).value = k.rejRate; wsRev.getCell(rr, 8).numFmt = "0.00%";
+    wsRev.getCell(rr, 9).value = k.fpy; wsRev.getCell(rr, 9).numFmt = "0.00%";
+    wsRev.getCell(rr, 10).value = rm.causes; wsRev.getCell(rr, 10).alignment = { wrapText: true, vertical: "top" };
+    wsRev.getCell(rr, 11).value = rm.capa; wsRev.getCell(rr, 11).alignment = { wrapText: true, vertical: "top" };
+    wsRev.getCell(rr, 12).value = rm.status;
+    if (rm.status === "Action Required") {
+      wsRev.getCell(rr, 9).fill = exFill("F4CCCC"); wsRev.getCell(rr, 12).fill = exFill("F4CCCC");
+      wsRev.getCell(rr, 12).font = { bold: true, color: { argb: "FF9C0006" } };
+    } else if (rm.status === "Normal") {
+      wsRev.getCell(rr, 12).fill = exFill("C6EFCE");
+      wsRev.getCell(rr, 12).font = { bold: true, color: { argb: "FF006100" } };
+    }
+    for (let c = 2; c <= 12; c++) wsRev.getCell(rr, c).border = EX_THIN;
+    makeFormulaLink(wsRev.getCell(rr, 13), `▶ Go to ${ld.line}`, lSheet, "A1", null, true);
+    rr++;
   });
-  const totRevRow = revAoa.length;
+
   const tk = calcKpis(A.totals);
-  revAoa.push(["Total", "All Dates", A.totals.prod, A.totals.proc, A.totals.rmd, A.totals.smt, A.totals.def, tk.rejRate, tk.fpy, "Plant Quality & Yield Summary", "Execute cross-functional improvement (CAPA) on top contributors across Process, RMD and SMT.", "Action Required", ""]);
-  revAoa.push([], []);
-  const detTitleRow = revAoa.length;
-  revAoa.push(["Detailed Defect Cause Review & Action Item Log (Itemized by Line, Date & Root Cause)"]);
-  const detHdrRow = revAoa.length;
-  revAoa.push(["Line", "Date", "Model", "Stage", "Category", "Defect Name", "Process Qty", "RMD Qty", "SMT Qty", "Defect Qty", "Defect Cause / Root Cause Analysis", "Review Findings & Corrective Action (CAPA)", "Navigation Link"]);
+  ["Total","All Dates",A.totals.prod,A.totals.proc,A.totals.rmd,A.totals.smt,A.totals.def,tk.rejRate,tk.fpy,"Plant Quality & Yield Summary","Execute cross-functional improvement (CAPA) on top contributors across Process, RMD and SMT.","Action Required",""].forEach((v, i) => {
+    const cl = wsRev.getCell(rr, i + 1);
+    cl.value = v; cl.fill = exFill("FCE4D6"); cl.font = F_BOLD; cl.border = EX_THIN;
+    if (i >= 2 && i <= 6) cl.numFmt = "#,##0";
+    if (i === 7 || i === 8) cl.numFmt = "0.00%";
+  });
+  rr += 3;
+
+  wsRev.getCell(rr, 1).value = "Detailed Defect Cause Review & Action Item Log (Itemized by Line, Date & Root Cause)";
+  wsRev.mergeCells(rr, 1, rr, 13);
+  wsRev.getCell(rr, 1).fill = exFill("FFFF00"); wsRev.getCell(rr, 1).font = F_BOLD; wsRev.getCell(rr, 1).border = EX_THIN;
+  rr++;
+
+  ["Line","Date","Model","Stage","Category","Defect Name","Process Qty","RMD Qty","SMT Qty","Defect Qty","Defect Cause / Root Cause Analysis","Review Findings & Corrective Action (CAPA)","Navigation Link"].forEach((h, i) => {
+    const cl = wsRev.getCell(rr, i + 1);
+    cl.value = h; cl.fill = exFill("F4CCCC"); cl.font = F_BOLD; cl.border = EX_THIN;
+  });
+  rr++;
+
   A.detailedItems.forEach(r => {
-    revAoa.push([Number(r.line)||r.line, fmtShortDate(r.date), r.model, r.stage, r.category, r.defect, r.category==="Process"?r.inQty:0, r.category==="RMD"?r.inQty:0, r.category==="SMT"?r.inQty:0, r.inQty, r.issue, `Root cause verification on ${r.defect}. Verify machine parameters & operator adherence.`, `▶ Go to ${r.line}`]);
+    const lSheet = safeSheetName(r.line);
+    makeFormulaLink(wsRev.getCell(rr, 1), Number(r.line) || r.line, lSheet, "A1", null, true);
+    wsRev.getCell(rr, 2).value = fmtShortDate(r.date);
+    makeFormulaLink(wsRev.getCell(rr, 3), r.model, "Stage-Wise Reports", `A${modelRowMap[r.model] || 1}`, null, true);
+    wsRev.getCell(rr, 4).value = r.stage;
+    wsRev.getCell(rr, 5).value = r.category;
+    wsRev.getCell(rr, 6).value = r.defect;
+    wsRev.getCell(rr, 7).value = r.category === "Process" ? r.inQty : 0; wsRev.getCell(rr, 7).numFmt = "#,##0";
+    wsRev.getCell(rr, 8).value = r.category === "RMD" ? r.inQty : 0; wsRev.getCell(rr, 8).numFmt = "#,##0";
+    wsRev.getCell(rr, 9).value = r.category === "SMT" ? r.inQty : 0; wsRev.getCell(rr, 9).numFmt = "#,##0";
+    wsRev.getCell(rr, 10).value = r.inQty; wsRev.getCell(rr, 10).numFmt = "#,##0";
+    wsRev.getCell(rr, 11).value = r.issue;
+    wsRev.getCell(rr, 12).value = `Root cause verification on ${r.defect}. Verify machine parameters & operator adherence.`;
+    for (let c = 2; c <= 12; c++) wsRev.getCell(rr, c).border = EX_THIN;
+    makeFormulaLink(wsRev.getCell(rr, 13), `▶ Go to ${r.line}`, lSheet, "A1", null, true);
+    rr++;
   });
-  const wsRev = XLSX.utils.aoa_to_sheet(revAoa);
-  styleCell(wsRev, 1, 3, S_TITLE);
-  setLink(wsRev, 2, 3, "🔙 Back to Index", "Index", "A1", S_LINK);
-  styleCell(wsRev, 4, 0, S_BLUE_BOLD);
-  for (let c = 0; c <= 12; c++) {
-    styleCell(wsRev, 5, c, S_HDR_PINK);
-    styleCell(wsRev, totRevRow, c, S_GREEN, c>=2 && c<=6 ? "#,##0" : (c===7 || c===8 ? "0.00%" : undefined));
-    styleCell(wsRev, detHdrRow, c, S_HDR_PINK);
-  }
-  styleCell(wsRev, detTitleRow, 0, S_BLUE_BOLD);
-  ldList.forEach((ld, i) => {
-    const r = 6 + i;
-    const rm = getReviewMeta(ld);
-    for (let c = 0; c <= 11; c++) {
-      const st = c === 11 ? (rm.status === "Action Required" ? S_CRIT : (rm.status === "Normal" ? S_OK : S_CELL)) : (c === 9 || c === 10 ? S_WRAP : S_CELL);
-      const nf = (c >= 2 && c <= 6) ? "#,##0" : (c === 7 || c === 8 ? "0.00%" : undefined);
-      styleCell(wsRev, r, c, st, nf);
-    }
-    setLink(wsRev, r, 12, `▶ Go to ${ld.line}`, safeSheetName(ld.line), "A1", S_LINK_CELL);
-  });
-  A.detailedItems.forEach((item, i) => {
-    const r = detHdrRow + 1 + i;
-    for (let c = 0; c <= 11; c++) styleCell(wsRev, r, c, S_CELL, (c >= 6 && c <= 9) ? "#,##0" : undefined);
-    setLink(wsRev, r, 12, `▶ Go to ${item.line}`, safeSheetName(item.line), "A1", S_LINK_CELL);
-  });
-  wsRev["!merges"] = [{s:{r:4,c:0},e:{r:4,c:12}}, {s:{r:detTitleRow,c:0},e:{r:detTitleRow,c:12}}];
-  wsRev["!cols"] = [{wch:8},{wch:10},{wch:12},{wch:12},{wch:10},{wch:16},{wch:12},{wch:11},{wch:12},{wch:44},{wch:42},{wch:16},{wch:14}];
-  XLSX.utils.book_append_sheet(wb, wsRev, "Line & Date Defect Review");
+  wsRev.columns = [{width:8},{width:10},{width:18},{width:10},{width:10},{width:20},{width:11},{width:10},{width:10},{width:11},{width:42},{width:42},{width:14}];
 
-  // 7. Line Wise Top 5 Defects
-  const top5Aoa = [[], ["", "", "", "Line-Wise Top 5 Defect Analysis (Process, RMD, SMT) & Action Plan"], ["", "", "", "🔙 Back to Index"], [],
-    ["Line-Wise Top 5 Defect Analysis (Process, RMD, SMT Separate) & Corrective Action Writing Log"]
-  ];
-  const top5Merges = [{s:{r:4,c:0},e:{r:4,c:11}}];
+  // 7. LINE WISE TOP 5 DEFECTS
+  wsTop5.getCell(2, 4).value = "Line-Wise Top 5 Defect Analysis (Process, RMD, SMT) & Action Plan"; wsTop5.getCell(2, 4).font = F_TITLE;
+  makeFormulaLink(wsTop5.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+  wsTop5.getCell(5, 1).value = "Line-Wise Top 5 Defect Analysis (Process, RMD, SMT Separate) & Corrective Action Writing Log";
+  wsTop5.mergeCells(5, 1, 5, 12);
+  wsTop5.getCell(5, 1).fill = exFill("D9E1F2"); wsTop5.getCell(5, 1).font = F_BOLD; wsTop5.getCell(5, 1).border = EX_THIN;
+
   const lineBannerRow = {};
-  const top5Meta = [];
+  let tr = 6;
   for (const l of A.lines) {
-    const lo = A.byLine[l], lk = calcKpis(lo);
-    const bRow = top5Aoa.length;
-    lineBannerRow[l] = bRow + 1; // 1-based Excel row for hyperlink target
-    top5Aoa.push([`▶ Line: ${l} | Total Input: ${fmtInt(lo.prod)} | Total Defects: ${fmtInt(lo.def)} | FPY: ${fmtPct(lk.fpy)}`, "", "", "", "", "", "", "", "", "", "", `▶ Go to ${l}`]);
-    top5Merges.push({s:{r:bRow,c:0},e:{r:bRow,c:10}});
-    const hRow = top5Aoa.length;
-    top5Aoa.push(["Line", "Category", "Rank", "Defect Name", "Defect Qty", "Defect Rate%", "Defect Cause / Failure Analysis", "Corrective & Preventive Action (CAPA) - Enter Action Plan", "Action Owner", "Target Date", "Status", "Line Link"]);
-    const rows5 = getLineTop5Rows(A, l);
-    const dRows = [];
-    rows5.forEach(r => {
-      dRows.push({ rIdx: top5Aoa.length, empty: r.empty });
-      top5Aoa.push([Number(r.line)||r.line, r.cat, r.rank, r.defect, r.qty, r.rate, r.cause, r.action, r.owner, r.targetDate, r.status, `▶ Go to ${r.line}`]);
-    });
-    top5Meta.push({ line: l, bRow, hRow, dRows });
-    top5Aoa.push([]);
-  }
-  const wsTop5 = XLSX.utils.aoa_to_sheet(top5Aoa);
-  styleCell(wsTop5, 1, 3, S_TITLE);
-  setLink(wsTop5, 2, 3, "🔙 Back to Index", "Index", "A1", S_LINK);
-  styleCell(wsTop5, 4, 0, S_BLUE_BOLD);
-  top5Meta.forEach(m => {
-    const lName = safeSheetName(m.line);
-    for (let c = 0; c <= 10; c++) {
-      styleCell(wsTop5, m.bRow, c, S_BLUE_BOLD);
-      styleCell(wsTop5, m.hRow, c, S_HDR_PINK);
+    const lo = A.byLine[l], lk = calcKpis(lo), lSheet = safeSheetName(l);
+    lineBannerRow[l] = tr;
+    wsTop5.getCell(tr, 1).value = `▶ Line: ${l} | Total Input: ${fmtInt(lo.prod)} | Total Defects: ${fmtInt(lo.def)} | FPY: ${fmtPct(lk.fpy)}`;
+    wsTop5.mergeCells(tr, 1, tr, 11);
+    for (let c = 1; c <= 11; c++) {
+      const cl = wsTop5.getCell(tr, c);
+      cl.fill = exFill("FFFF00"); cl.font = F_BOLD; cl.border = EX_THIN;
     }
-    styleCell(wsTop5, m.hRow, 11, S_HDR_PINK);
-    setLink(wsTop5, m.bRow, 11, `▶ Go to ${m.line}`, lName, "A1", S_LINK_CELL);
-    m.dRows.forEach(d => {
-      for (let c = 0; c <= 10; c++) {
-        styleCell(wsTop5, d.rIdx, c, S_CELL, c === 4 ? "#,##0" : (c === 5 ? "0.00%" : undefined));
-      }
-      setLink(wsTop5, d.rIdx, 11, `▶ Go to ${m.line}`, lName, "A1", S_LINK_CELL);
-    });
-  });
-  wsTop5["!merges"] = top5Merges;
-  wsTop5["!cols"] = [{wch:8},{wch:10},{wch:7},{wch:36},{wch:11},{wch:12},{wch:28},{wch:40},{wch:16},{wch:14},{wch:10},{wch:12}];
-  XLSX.utils.book_append_sheet(wb, wsTop5, "Line Wise Top 5 Defects");
+    makeFormulaLink(wsTop5.getCell(tr, 12), `▶ Go to ${l}`, lSheet, "A1", "FFFF00", true);
+    tr++;
 
-  // 8. Top Defects
-  const tdAoa = [[], ["", "", "", "Top Defects List"], ["", "", "", "🔙 Back to Index"], [], ["Defects", "Qty"],
-    ...A.allDefectNames.map(d => [d, A.defectPareto[d]])
+    ["Line","Category","Rank","Defect Name","Defect Qty","Defect Rate%","Defect Cause / Failure Analysis","Corrective & Preventive Action (CAPA) - Enter Action Plan","Action Owner","Target Date","Status","Line Link"].forEach((h, i) => {
+      const cl = wsTop5.getCell(tr, i + 1);
+      cl.value = h; cl.fill = exFill("F4CCCC"); cl.font = F_BOLD; cl.border = EX_THIN;
+    });
+    tr++;
+
+    getLineTop5Rows(A, l).forEach(r => {
+      makeFormulaLink(wsTop5.getCell(tr, 1), Number(r.line) || r.line, lSheet, "A1", null, true);
+      wsTop5.getCell(tr, 2).value = r.cat;
+      wsTop5.getCell(tr, 3).value = r.rank;
+      wsTop5.getCell(tr, 4).value = r.defect;
+      wsTop5.getCell(tr, 5).value = r.qty; wsTop5.getCell(tr, 5).numFmt = "#,##0";
+      wsTop5.getCell(tr, 6).value = r.rate; wsTop5.getCell(tr, 6).numFmt = "0.00%";
+      wsTop5.getCell(tr, 7).value = r.cause;
+      wsTop5.getCell(tr, 8).value = r.action;
+      wsTop5.getCell(tr, 9).value = r.owner;
+      wsTop5.getCell(tr, 10).value = r.targetDate;
+      wsTop5.getCell(tr, 11).value = r.status;
+      for (let c = 2; c <= 11; c++) wsTop5.getCell(tr, c).border = EX_THIN;
+      makeFormulaLink(wsTop5.getCell(tr, 12), `▶ Go to ${r.line}`, lSheet, "A1", null, true);
+      tr++;
+    });
+    tr++;
+  }
+  wsTop5.columns = [{width:8},{width:10},{width:7},{width:36},{width:11},{width:12},{width:28},{width:40},{width:16},{width:14},{width:10},{width:12}];
+
+  // 8. DASHBOARD CHARTS (Embedded PNG Snapshots)
+  wsCharts.getCell(2, 4).value = "Dashboard Snapshot Charts"; wsCharts.getCell(2, 4).font = F_TITLE;
+  makeFormulaLink(wsCharts.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+  const cfgs = buildChartConfigs(A);
+  const imgIds = [
+    wb.addImage({ base64: renderOffscreenChartPng(cfgs.fpy, 820, 420), extension: "png" }),
+    wb.addImage({ base64: renderOffscreenChartPng(cfgs.cat, 820, 420), extension: "png" }),
+    wb.addImage({ base64: renderOffscreenChartPng(cfgs.trend, 1200, 420), extension: "png" }),
+    wb.addImage({ base64: renderOffscreenChartPng(cfgs.pareto, 1200, 460), extension: "png" })
   ];
-  const wsTd = XLSX.utils.aoa_to_sheet(tdAoa);
-  styleCell(wsTd, 1, 3, S_TITLE);
-  setLink(wsTd, 2, 3, "🔙 Back to Index", "Index", "A1", S_LINK);
-  styleCell(wsTd, 4, 0, S_HDR_PINK); styleCell(wsTd, 4, 1, S_HDR_PINK);
-  for (let r = 5; r < 5 + A.allDefectNames.length; r++) {
-    styleCell(wsTd, r, 0, S_CELL);
-    styleCell(wsTd, r, 1, S_CELL, "#,##0");
-  }
-  wsTd["!cols"] = [{wch:28},{wch:12},{wch:6},{wch:22}];
-  XLSX.utils.book_append_sheet(wb, wsTd, "Top Defects");
+  wsCharts.addImage(imgIds[0], "B7:J23");
+  wsCharts.addImage(imgIds[1], "L7:T23");
+  wsCharts.addImage(imgIds[2], "B25:T41");
+  wsCharts.addImage(imgIds[3], "B43:T63");
 
-  // 9. Individual Line Sheets
+  // 9. TOP DEFECTS
+  wsTopDef.getCell(2, 4).value = "Top Defects List"; wsTopDef.getCell(2, 4).font = F_TITLE;
+  makeFormulaLink(wsTopDef.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+  ["Defects", "Qty"].forEach((h, i) => {
+    const cl = wsTopDef.getCell(5, i + 1);
+    cl.value = h; cl.fill = exFill("F4CCCC"); cl.font = F_BOLD; cl.border = EX_THIN;
+  });
+  A.allDefectNames.forEach((d, i) => {
+    const r = 6 + i;
+    wsTopDef.getCell(r, 1).value = d; wsTopDef.getCell(r, 1).border = EX_THIN;
+    wsTopDef.getCell(r, 2).value = A.defectPareto[d]; wsTopDef.getCell(r, 2).numFmt = "#,##0"; wsTopDef.getCell(r, 2).border = EX_THIN;
+  });
+  wsTopDef.columns = [{ width: 26 }, { width: 12 }, { width: 6 }, { width: 22 }];
+
+  // 10. INDIVIDUAL LINE SHEETS
   for (const l of A.lines) {
-    const lo = A.byLine[l];
-    const lAoa = [[], ["", "", "", `Line Report: ${l}`], ["", "", "", "🔙 Back to Index"], ["", "", "", "🎯 View Top 5 Defects (Process, RMD, SMT) & Action Plan"],
-      ["Date", ...A.dates.map(fmtShortDate), "Total"],
-      ["Prod Qty", ...A.dates.map(d => lo.byDate[d]?.prod || 0), lo.prod],
-      ["Process Defect", ...A.dates.map(d => lo.byDate[d]?.proc || 0), lo.proc],
-      ["RMD Defect", ...A.dates.map(d => lo.byDate[d]?.rmd || 0), lo.rmd],
-      ["SMT Defect", ...A.dates.map(d => lo.byDate[d]?.smt || 0), lo.smt],
-      ["Total Defect", ...A.dates.map(d => lo.byDate[d]?.def || 0), lo.def],
-      ["Process Rate", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).procRate), calcKpis(lo).procRate],
-      ["RMD Rate", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).rmdRate), calcKpis(lo).rmdRate],
-      ["SMT Rate", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).smtRate), calcKpis(lo).smtRate],
-      ["Total Rej Rate", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).rejRate), calcKpis(lo).rejRate],
-      ["FPY", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).fpy), calcKpis(lo).fpy],
-      ...A.allDefectNamesAlpha.map(dn => [dn, ...A.dates.map(d => lo.byDate[d]?.defects[dn] || 0), lo.defectsByName[dn] || 0])
+    const wsL = lineSheetsMap[l], lo = A.byLine[l];
+    wsL.getCell(2, 4).value = `Line Report: ${l}`; wsL.getCell(2, 4).font = F_TITLE;
+    makeFormulaLink(wsL.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+    makeFormulaLink(wsL.getCell(4, 4), "🎯 View Top 5 Defects (Process, RMD, SMT) & Action Plan", "Line Wise Top 5 Defects", `A${lineBannerRow[l] || 1}`);
+
+    wsL.getCell(5, 1).value = "Date"; wsL.getCell(5, 1).fill = exFill("F4CCCC"); wsL.getCell(5, 1).font = F_BOLD; wsL.getCell(5, 1).border = EX_THIN;
+    A.dates.forEach((d, i) => {
+      const targetR = lineDateReviewRow[`${l}|${d}`] || 1;
+      makeFormulaLink(wsL.getCell(5, i + 2), fmtShortDate(d), "Line & Date Defect Review", `A${targetR}`, "F4CCCC", true);
+    });
+    const lTotCol = A.dates.length + 2;
+    wsL.getCell(5, lTotCol).value = "Total"; wsL.getCell(5, lTotCol).fill = exFill("F4CCCC"); wsL.getCell(5, lTotCol).font = F_BOLD; wsL.getCell(5, lTotCol).border = EX_THIN;
+
+    const lSpecs = [
+      [6, "Prod Qty", o => o.prod, "FCE4D6", "#,##0"],
+      [7, "Process Defect", o => o.proc, "D9E1F2", "#,##0"],
+      [8, "RMD Defect", o => o.rmd, "D9E1F2", "#,##0"],
+      [9, "SMT Defect", o => o.smt, "D9E1F2", "#,##0"],
+      [10, "Total Defect", o => o.def, "D9E1F2", "#,##0"],
+      [11, "Process Rate", o => calcKpis(o).procRate, "FFFF00", "0.00%"],
+      [12, "RMD Rate", o => calcKpis(o).rmdRate, "FFFF00", "0.00%"],
+      [13, "SMT Rate", o => calcKpis(o).smtRate, "FFFF00", "0.00%"],
+      [14, "Total Rej Rate", o => calcKpis(o).rejRate, "FFFF00", "0.00%"],
+      [15, "FPY", o => calcKpis(o).fpy, "FFFF00", "0.00%"]
     ];
-    const wsL = XLSX.utils.aoa_to_sheet(lAoa);
-    styleCell(wsL, 1, 3, S_TITLE);
-    setLink(wsL, 2, 3, "🔙 Back to Index", "Index", "A1", S_LINK);
-    setLink(wsL, 3, 3, "🎯 View Top 5 Defects (Process, RMD, SMT) & Action Plan", "Line Wise Top 5 Defects", `A${lineBannerRow[l] || 1}`, S_LINK);
-    for (let c = 0; c < A.dates.length + 2; c++) {
-      styleCell(wsL, 4, c, S_HDR_PINK);
-      styleCell(wsL, 5, c, S_PEACH, c > 0 ? "#,##0" : undefined);
-      for (let r = 6; r <= 9; r++) styleCell(wsL, r, c, S_BLUE, c > 0 ? "#,##0" : undefined);
-      for (let r = 10; r <= 14; r++) styleCell(wsL, r, c, S_YELLOW, c > 0 ? "0.00%" : undefined);
-      for (let r = 15; r < 15 + A.allDefectNamesAlpha.length; r++) styleCell(wsL, r, c, S_CELL, c > 0 ? "#,##0" : undefined);
-    }
-    wsL["!cols"] = [{wch:24}, ...A.dates.map(() => ({wch:11})), {wch:12}];
-    XLSX.utils.book_append_sheet(wb, wsL, safeSheetName(l));
+    lSpecs.forEach(([r, lbl, fn, fillHex, nf]) => {
+      const c1 = wsL.getCell(r, 1);
+      c1.value = lbl; c1.fill = exFill(fillHex); c1.font = F_BOLD; c1.border = EX_THIN;
+      A.dates.forEach((d, i) => {
+        const o = lo.byDate[d] || { prod:0, proc:0, rmd:0, smt:0, def:0 };
+        const cl = wsL.getCell(r, i + 2);
+        cl.value = fn(o); cl.fill = exFill(fillHex); cl.border = EX_THIN; cl.numFmt = nf;
+        if (r === 6 || r >= 10) cl.font = F_BOLD;
+      });
+      const tc = wsL.getCell(r, lTotCol);
+      tc.value = fn(lo); tc.fill = exFill(fillHex); tc.font = F_BOLD; tc.border = EX_THIN; tc.numFmt = nf;
+    });
+
+    A.allDefectNamesAlpha.forEach((dn, idx) => {
+      const r = 16 + idx;
+      wsL.getCell(r, 1).value = dn; wsL.getCell(r, 1).border = EX_THIN;
+      A.dates.forEach((d, di) => {
+        const cl = wsL.getCell(r, di + 2);
+        cl.value = lo.byDate[d]?.defects[dn] || 0; cl.numFmt = "#,##0"; cl.border = EX_THIN;
+      });
+      const tc = wsL.getCell(r, lTotCol);
+      tc.value = lo.defectsByName[dn] || 0; tc.numFmt = "#,##0"; tc.font = F_BOLD; tc.border = EX_THIN;
+    });
+    wsL.columns = [{ width: 24 }, ...A.dates.map(() => ({ width: 11 })), { width: 12 }];
   }
 
-  XLSX.writeFile(wb, `Master_Quality_Report_Buds_${new Date().toISOString().slice(0, 10)}.xlsx`);
-  toast("Exported Master Quality Report (.xlsx) with hyperlinks & standardized defects!");
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `Master_Quality_Report_Buds_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  link.click();
+  URL.revokeObjectURL(url);
+  toast("Exported Master Quality Report (.xlsx) with all hyperlinks & charts!");
 }
 
 function openOcrModal() { document.getElementById("ocrModal").showModal(); }
