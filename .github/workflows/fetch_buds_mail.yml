@@ -1,0 +1,51 @@
+name: Fetch Buds Repair Email Report
+
+on:
+  schedule:
+    - cron: "30 13 * * *"   # 7:00 PM IST
+    - cron: "30 1 * * *"    # 7:00 AM IST
+  workflow_dispatch:
+
+concurrency:
+  group: fetch-buds-mail
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install openpyxl
+
+      - name: Fetch and parse Buds email attachments
+        env:
+          IMAP_HOST: ${{ secrets.IMAP_HOST }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          SUBJECT_FILTER: ${{ secrets.BUDS_SUBJECT_FILTER }}
+          SENDER_FILTER: ${{ secrets.BUDS_SENDER_FILTER }}
+        run: python scripts/fetch_email_buds.py
+
+      - name: Commit & push updated buds_feed.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/buds_feed.json
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git pull --rebase origin main
+            git commit -m "chore: update Buds repair feed [skip ci]"
+            git push
+          fi
