@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Califonix Buds — Master Quality Report & Repair Analytics</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #6366f1;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+    header {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(15, 23, 42, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 18px;
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .badge.ok { color: #86efac; border-color: #166534; background: rgba(22,101,52,0.25); }
+    .badge.warn { color: #fde68a; border-color: #92400e; background: rgba(146,64,14,0.25); }
+    .badge.crit { color: #fca5a5; border-color: #991b1b; background: rgba(153,27,27,0.25); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, .btn {
+      background: var(--panel-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px;
+      padding: 7px 12px; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button.primary { background: linear-gradient(135deg, var(--accent-2), #0284c7); border: none; color: #fff; }
+    button.primary:hover { filter: brightness(1.1); color: #fff; }
+    button.success { background: #15803d; border: none; color: #fff; }
+    button.danger { background: #b91c1c; border: none; color: #fff; }
+
+    .container { max-width: 1520px; margin: 0 auto; padding: 14px 18px 40px; }
+
+    .filters {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: end;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 130px; }
+    .field label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    input, select, textarea {
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px;
+      padding: 6px 9px; font-size: 0.83rem; font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+    .tabs {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab-btn {
+      white-space: nowrap; background: transparent; border: 1px solid transparent;
+      color: var(--muted); padding: 8px 13px; border-radius: 8px;
+    }
+    .tab-btn.active {
+      background: var(--panel); border-color: var(--border); color: var(--accent);
+    }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 10px; margin-bottom: 16px;
+    }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px;
+    }
+    .kpi .k-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; }
+    .kpi .k-val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; }
+    .kpi .k-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+    .charts-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+      gap: 14px; margin-bottom: 16px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 0.96rem; display: flex; justify-content: space-between; align-items: center; }
+    .chart-box { position: relative; height: 300px; }
+
+    .table-wrap { overflow: auto; max-height: 62vh; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td {
+      padding: 7px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid rgba(51,65,85,0.45);
+      text-align: left; vertical-align: top;
+    }
+    th {
+      position: sticky; top: 0; z-index: 5;
+      background: #172133; color: #cbd5e1; font-weight: 600; white-space: nowrap;
+    }
+    tr:hover td { background: rgba(56,189,248,0.06); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .cell-crit { background: rgba(239,68,68,0.18) !important; color: #fca5a5; font-weight: 700; }
+    .cell-warn { background: rgba(245,158,11,0.18) !important; color: #fde68a; font-weight: 600; }
+    .cell-ok { background: rgba(34,197,94,0.15) !important; color: #86efac; font-weight: 600; }
+    .row-total td { background: #172133; font-weight: 700; border-top: 2px solid var(--border); }
+
+    .model-block {
+      border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden;
+    }
+    .model-head {
+      background: var(--panel-2); padding: 10px 14px; display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center; gap: 10px; cursor: pointer;
+    }
+
+    dialog {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; max-width: 720px; width: 94vw;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    dialog::backdrop { background: rgba(2,6,23,0.75); }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-head h3 { margin: 0; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 99;
+      background: #0f172a; border: 1px solid var(--accent); color: var(--text);
+      padding: 10px 15px; border-radius: 10px; font-size: 0.85rem; display: none;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    }
+    .capa-input { width: 100%; min-width: 180px; }
+    @media (max-width: 680px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div>
+      <h1>Califonix Buds — Quality & Repair Analytics</h1>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+        <span id="lockBadge" class="badge warn">Unlocked (No Verified Date)</span>
+        <span id="feedBadge" class="badge">Feed: Not loaded</span>
+        <span id="cloudBadge" class="badge">Cloud: Local only</span>
+      </div>
+    </div>
+  </div>
+  <div class="toolbar">
+    <label class="btn" title="Upload Repair Team Excel (.xlsx)">
+      📥 Upload Buds Excel
+      <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" hidden />
+    </label>
+    <button onclick="openOcrModal()">📷 OCR / Paste Screenshot</button>
+    <button onclick="openVerifyModal()">🔒 Verify Lock</button>
+    <button onclick="openCloudModal()">☁️ Cloud Sync</button>
+    <button onclick="loadAutoFeed(true)">🔄 Refresh Mail Feed</button>
+    <button class="success" onclick="exportMasterWorkbook()">📊 Export Master Report (.xlsx)</button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="filters">
+    <div class="field">
+      <label>From Date</label>
+      <input type="date" id="fFrom" onchange="renderAll()" />
+    </div>
+    <div class="field">
+      <label>To Date</label>
+      <input type="date" id="fTo" onchange="renderAll()" />
+    </div>
+    <div class="field">
+      <label>Line</label>
+      <select id="fLine" onchange="renderAll()"><option value="">All Lines</option></select>
+    </div>
+    <div class="field">
+      <label>Model</label>
+      <select id="fModel" onchange="renderAll()"><option value="">All Models</option></select>
+    </div>
+    <div class="field">
+      <label>WIP Filter</label>
+      <select id="fWip" onchange="renderAll()">
+        <option value="all">Include WIP (Master Match)</option>
+        <option value="no_wip">Exclude WIP</option>
+        <option value="only_wip">WIP Only</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Search Defect / Issue</label>
+      <input type="text" id="fSearch" placeholder="e.g. Mic Fail, PCBA..." oninput="renderAll()" />
+    </div>
+    <button onclick="resetFilters()">Reset Filters</button>
+  </div>
+
+  <div class="tabs" id="tabBar">
+    <button class="tab-btn active" data-tab="dashboard">📈 Dashboard Charts</button>
+    <button class="tab-btn" data-tab="lineSummary">🏭 Overall Line Summary</button>
+    <button class="tab-btn" data-tab="modelSummary">🎧 Overall Model Summary</button>
+    <button class="tab-btn" data-tab="monitoring">📅 Defect Monitoring</button>
+    <button class="tab-btn" data-tab="stageWise">🔎 Stage-Wise Reports</button>
+    <button class="tab-btn" data-tab="lineDateReview">📋 Line & Date Review</button>
+    <button class="tab-btn" data-tab="top5Capa">🎯 Line Top 5 & CAPA</button>
+    <button class="tab-btn" data-tab="lineSheets">📄 Line Sheets & Top Defects</button>
+    <button class="tab-btn" data-tab="rawData">🗂️ Raw Data & Manual Entry</button>
+  </div>
+
+  <div id="kpiRow" class="kpi-grid"></div>
+  <div id="tabContent"></div>
+</div>
+
+<!-- OCR Modal -->
+<dialog id="ocrModal">
+  <div class="modal-head">
+    <h3>📷 OCR / Paste Screenshot (Ctrl+V)</h3>
+    <button onclick="document.getElementById('ocrModal').close()">✕</button>
+  </div>
+  <p style="font-size:0.82rem;color:var(--muted);margin-top:0;">
+    Press <strong>Ctrl+V</strong> anywhere while this window is open, or upload an image of a repair/production log.
+  </p>
+  <input type="file" id="ocrFile" accept="image/*" style="margin-bottom:10px;" />
+  <div id="ocrStatus" style="font-size:0.82rem;color:var(--accent);margin-bottom:8px;"></div>
+  <textarea id="ocrText" rows="7" style="width:100%;margin-bottom:10px;" placeholder="Extracted OCR text will appear here (format: Date, Model, Line, Defect, Issue, Stage, Qty, Input, Category)..."></textarea>
+  <div style="display:flex;gap:8px;justify-content:flex-end;">
+    <button onclick="parseOcrLines()" class="primary">Parse & Add Rows</button>
+  </div>
+</dialog>
+
+<!-- Verify Lock Modal -->
+<dialog id="verifyModal">
+  <div class="modal-head">
+    <h3>🔒 Verification Guard (Lock Completed Dates)</h3>
+    <button onclick="document.getElementById('verifyModal').close()">✕</button>
+  </div>
+  <p style="font-size:0.83rem;color:var(--muted);">
+    Dates on or before <strong>Verified Up To Date</strong> are locked. Auto-mail feeds and Excel uploads will never overwrite or duplicate locked dates.
+  </p>
+  <div class="field" style="margin-bottom:12px;">
+    <label>Verified Up To Date</label>
+    <input type="date" id="verifyDateInput" />
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;">
+    <button class="danger" onclick="clearVerifyLock()">Clear Lock</button>
+    <button class="primary" onclick="saveVerifyLock()">Save Lock</button>
+  </div>
+</dialog>
+
+<!-- Cloud Sync Modal -->
+<dialog id="cloudModal">
+  <div class="modal-head">
+    <h3>☁️ Shared PC + Mobile Cloud Sync (Google Apps Script)</h3>
+    <button onclick="document.getElementById('cloudModal').close()">✕</button>
+  </div>
+  <div class="grid-2" style="margin-bottom:12px;">
+    <div class="field">
+      <label>Apps Script Web App URL</label>
+      <input type="url" id="gasUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+    </div>
+    <div class="field">
+      <label>4-Digit Access PIN</label>
+      <input type="password" id="gasPinInput" maxlength="8" placeholder="e.g. 1234" />
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+    <button onclick="saveCloudSettings()">Save Config</button>
+    <button onclick="cloudPull()" class="primary">⬇️ Pull from Cloud</button>
+    <button onclick="cloudPush()" class="success">⬆️ Push to Cloud</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast"></div>
+
+<script>
+// ===================== STATE & INDEXEDDB =====================
+const DB_NAME = "califonix_buds_qa_db";
+const DB_STORE = "kv";
+const FEED_URL = "./data/buds_feed.json";
+
+const state = {
+  records: [],          // normalized Buds rows
+  capaMap: {},          // key: `${line}|${cat}|${defect}` -> { action, owner, targetDate, status, updatedAt }
+  verified_until: "",   // YYYY-MM-DD
+  gasUrl: "",
+  pin: "",
+  activeTab: "dashboard",
+  selectedLineTab: "",
+  lastFeedAt: "",
+  charts: {}
+};
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => e.target.result.createObjectStore(DB_STORE);
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+async function dbGet(key) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, "readonly");
+    const r = tx.objectStore(DB_STORE).get(key);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function dbSet(key, val) {
+  const db = await openDB();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, "readwrite");
+    tx.objectStore(DB_STORE).put(val, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+}
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(window._tTimer);
+  window._tTimer = setTimeout(() => { el.style.display = "none"; }, 3500);
+}
+
+// ===================== NORMALIZATION HELPERS =====================
+function normStr(v) {
+  return (v == null ? "" : String(v)).trim();
+}
+function normLine(v) {
+  const s = normStr(v).toUpperCase().replace(/^L-?0*/, "");
+  return s || normStr(v);
+}
+function normCategory(v) {
+  const s = normStr(v).toLowerCase();
+  if (!s) return "";
+  if (s.includes("no rejection")) return "NO Rejection";
+  if (s === "process" || s === "procees") return "Process";
+  if (s === "rmd") return "RMD";
+  if (s === "smt") return "SMT";
+  return normStr(v);
+}
+function parseExcelDate(val) {
+  if (val == null || val === "") return "";
+  if (typeof val === "number" && val > 20000) {
+    const d = XLSX.SSF.parse_date_code(val);
+    if (d) {
+      return `${d.y}-${String(d.m).padStart(2, "0")}-${String(d.d).padStart(2, "0")}`;
+    }
+  }
+  const s = normStr(val);
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  // DD/MM/YYYY or DD-MM-YYYY
+  let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (m) {
+    return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  }
+  // DD-MMM or DD-MMM-YYYY
+  const months = { jan:"01",feb:"02",mar:"03",apr:"04",may:"05",jun:"06",jul:"07",aug:"08",sep:"09",oct:"10",nov:"11",dec:"12" };
+  m = s.match(/^(\d{1,2})[\-\s]([A-Za-z]{3})(?:[\-\s](\d{2,4}))?$/);
+  if (m && months[m[2].toLowerCase()]) {
+    const yr = m[3] ? (m[3].length === 2 ? "20" + m[3] : m[3]) : String(new Date().getFullYear());
+    return `${yr}-${months[m[2].toLowerCase()]}-${m[1].padStart(2, "0")}`;
+  }
+  return "";
+}
+function fmtShortDate(iso) {
+  if (!iso) return "";
+  const [y, m, d] = iso.split("-");
+  const mn = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(m) - 1] || m;
+  return `${d}-${mn}`;
+}
+function toNum(v) {
+  if (v == null || v === "") return 0;
+  const n = Number(String(v).replace(/[^0-9.\-]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+function fmtPct(v) {
+  return (v * 100).toFixed(2) + "%";
+}
+function fmtInt(v) {
+  return Math.round(v).toLocaleString("en-IN");
+}
+function makeSig(r, idx) {
+  return [
+    r.date, r.shift, r.model, r.colour, r.line, r.defect, r.issue,
+    r.stage, r.action, r.inQty, r.outQty, r.inputQty, r.category, r.wip ? "WIP" : "", idx
+  ].join("|");
+}
+
+// ===================== EXCEL PARSING (BUDS SHEET) =====================
+function parseBudsSheetRows(wb) {
+  const targetName = wb.SheetNames.find(n => n.trim().toLowerCase() === "buds") || wb.SheetNames[0];
+  const ws = wb.Sheets[targetName];
+  if (!ws) throw new Error("No worksheet found in file.");
+  const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: "" });
+  if (!aoa.length) return [];
+
+  const headerIdx = aoa.findIndex(r => r.some(c => normStr(c).toLowerCase() === "date") && r.some(c => normStr(c).toLowerCase() === "model"));
+  if (headerIdx < 0) throw new Error("Could not find header row (Date, Model, Line...) in Buds sheet.");
+  const headers = aoa[headerIdx].map(h => normStr(h).toLowerCase());
+  const col = name => headers.findIndex(h => h === name || h.startsWith(name));
+
+  const cDate = col("date"), cShift = col("shift"), cModel = col("model"), cCol = col("colour"),
+        cLine = col("line"), cDef = col("defect"), cIss = col("issue"), cStg = col("stage"),
+        cAct = col("action"), cIn = col("in"), cOut = col("out"), cInput = col("input"),
+        cPend = col("panding") >= 0 ? col("panding") : col("pending"),
+        cCat = col("category"), cWip = col("wip");
+
+  const out = [];
+  const dupCounter = {};
+  for (let i = headerIdx + 1; i < aoa.length; i++) {
+    const row = aoa[i];
+    const date = parseExcelDate(row[cDate]);
+    const model = normStr(row[cModel]);
+    const line = normLine(row[cLine]);
+    if (!date || !model || !line) continue;
+
+    const category = normCategory(row[cCat]);
+    const inQty = toNum(row[cIn]);
+    const outQty = toNum(row[cOut]);
+    const inputQty = toNum(row[cInput]);
+    const pendingQty = cPend >= 0 && row[cPend] !== "" ? toNum(row[cPend]) : Math.max(0, inQty - outQty);
+    const wip = normStr(row[cWip]).toUpperCase() === "WIP";
+
+    const rec = {
+      date,
+      shift: normStr(row[cShift]) || "DAY",
+      model,
+      colour: normStr(row[cCol]),
+      line,
+      defect: normStr(row[cDef]),
+      issue: normStr(row[cIss]),
+      stage: normStr(row[cStg]).toUpperCase(),
+      action: normStr(row[cAct]),
+      inQty,
+      outQty,
+      pendingQty,
+      inputQty,
+      category,
+      wip,
+      source: "excel"
+    };
+    const baseKey = makeSig(rec, 0);
+    dupCounter[baseKey] = (dupCounter[baseKey] || 0) + 1;
+    rec.sig = makeSig(rec, dupCounter[baseKey]);
+    out.push(rec);
+  }
+  return out;
+}
+
+function mergeIncomingRecords(incoming, replaceUnverifiedDates = true) {
+  const lockedUntil = state.verified_until || "";
+  const validIncoming = incoming.filter(r => !lockedUntil || r.date > lockedUntil);
+  const skippedLocked = incoming.length - validIncoming.length;
+
+  if (!validIncoming.length) {
+    return { added: 0, skippedLocked };
+  }
+
+  let base = state.records.slice();
+  if (replaceUnverifiedDates) {
+    const incomingDates = new Set(validIncoming.map(r => r.date));
+    base = base.filter(r => (lockedUntil && r.date <= lockedUntil) || !incomingDates.has(r.date) || r.source === "manual");
+  }
+
+  const seen = new Set(base.map(r => r.sig));
+  let added = 0;
+  for (const r of validIncoming) {
+    if (!seen.has(r.sig)) {
+      base.push(r);
+      seen.add(r.sig);
+      added++;
+    }
+  }
+  state.records = base.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line));
+  return { added, skippedLocked };
+}
+
+document.getElementById("excelInput").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const buf = await file.arrayBuffer();
+    const wb = XLSX.read(buf, { type: "array" });
+    const parsed = parseBudsSheetRows(wb);
+    const { added, skippedLocked } = mergeIncomingRecords(parsed, true);
+    await persistState();
+    populateFilterOptions();
+    renderAll();
+    toast(`Imported ${added} rows from "${file.name}"${skippedLocked ? ` (${skippedLocked} locked rows skipped)` : ""}.`);
+  } catch (err) {
+    alert("Excel import failed: " + err.message);
+  } finally {
+    e.target.value = "";
+  }
+});
+
+// ===================== AUTO-MAIL FEED =====================
+async function loadAutoFeed(manual = false) {
+  try {
+    const resp = await fetch(FEED_URL + "?t=" + Date.now(), { cache: "no-store" });
+    if (!resp.ok) throw new Error("Feed not found");
+    const data = await resp.json();
+    const rows = Array.isArray(data.records) ? data.records : [];
+    state.lastFeedAt = data.updated_at || "";
+    if (rows.length) {
+      const { added } = mergeIncomingRecords(rows, true);
+      await persistState();
+      populateFilterOptions();
+      renderAll();
+      if (manual) toast(`Mail feed synced: ${added} rows updated.`);
+    } else if (manual) {
+      toast("Mail feed loaded (0 records yet).");
+    }
+    updateStatusBadges();
+  } catch (err) {
+    if (manual) toast("Feed unavailable yet (upload Excel or configure GitHub Actions).");
+  }
+}
+
+// ===================== AGGREGATION ENGINE =====================
+function getFilteredRecords() {
+  const from = document.getElementById("fFrom").value;
+  const to = document.getElementById("fTo").value;
+  const line = document.getElementById("fLine").value;
+  const model = document.getElementById("fModel").value;
+  const wipMode = document.getElementById("fWip").value;
+  const search = document.getElementById("fSearch").value.trim().toLowerCase();
+
+  return state.records.filter(r => {
+    if (from && r.date < from) return false;
+    if (to && r.date > to) return false;
+    if (line && r.line !== line) return false;
+    if (model && r.model !== model) return false;
+    if (wipMode === "no_wip" && r.wip) return false;
+    if (wipMode === "only_wip" && !r.wip) return false;
+    if (search) {
+      const hay = `${r.model} ${r.defect} ${r.issue} ${r.stage} ${r.category}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+}
+
+function isDefectRow(r) {
+  return (r.category === "Process" || r.category === "RMD" || r.category === "SMT") && r.inQty > 0 && r.defect;
+}
+
+function buildAnalytics(rows) {
+  const dates = [...new Set(rows.map(r => r.date))].sort();
+  const lines = [...new Set(rows.map(r => r.line))].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+  const models = [...new Set(rows.map(r => r.model))].sort((a, b) => a.localeCompare(b));
+
+  const totals = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0, pending: 0 };
+  const byModel = {};
+  const byLine = {};
+  const byDate = {};
+  const byLineDate = {};
+  const stageDefectModel = {};
+  const defectPareto = {};
+  const lineCatDefect = {};
+  const detailedItems = [];
+
+  for (const m of models) byModel[m] = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0 };
+  for (const l of lines) byLine[l] = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0, defectsByName: {}, byDate: {} };
+  for (const d of dates) byDate[d] = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0 };
+
+  for (const r of rows) {
+    totals.prod += r.inputQty;
+    byModel[r.model].prod += r.inputQty;
+    byLine[r.line].prod += r.inputQty;
+    byDate[r.date].prod += r.inputQty;
+
+    const ldKey = `${r.line}|${r.date}`;
+    if (!byLineDate[ldKey]) byLineDate[ldKey] = { line: r.line, date: r.date, prod: 0, proc: 0, rmd: 0, smt: 0, def: 0, items: [] };
+    byLineDate[ldKey].prod += r.inputQty;
+
+    if (!byLine[r.line].byDate[r.date]) byLine[r.line].byDate[r.date] = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0, defects: {} };
+    byLine[r.line].byDate[r.date].prod += r.inputQty;
+
+    if (isDefectRow(r)) {
+      const q = r.inQty;
+      totals.def += q;
+      totals.pending += r.pendingQty;
+      byModel[r.model].def += q;
+      byLine[r.line].def += q;
+      byDate[r.date].def += q;
+      byLineDate[ldKey].def += q;
+      byLine[r.line].byDate[r.date].def += q;
+
+      if (r.category === "Process") {
+        totals.proc += q; byModel[r.model].proc += q; byLine[r.line].proc += q; byDate[r.date].proc += q; byLineDate[ldKey].proc += q; byLine[r.line].byDate[r.date].proc += q;
+      } else if (r.category === "RMD") {
+        totals.rmd += q; byModel[r.model].rmd += q; byLine[r.line].rmd += q; byDate[r.date].rmd += q; byLineDate[ldKey].rmd += q; byLine[r.line].byDate[r.date].rmd += q;
+      } else if (r.category === "SMT") {
+        totals.smt += q; byModel[r.model].smt += q; byLine[r.line].smt += q; byDate[r.date].smt += q; byLineDate[ldKey].smt += q; byLine[r.line].byDate[r.date].smt += q;
+      }
+
+      byLineDate[ldKey].items.push(r);
+      detailedItems.push(r);
+
+      // Pareto
+      defectPareto[r.defect] = (defectPareto[r.defect] || 0) + q;
+      byLine[r.line].defectsByName[r.defect] = (byLine[r.line].defectsByName[r.defect] || 0) + q;
+      byLine[r.line].byDate[r.date].defects[r.defect] = (byLine[r.line].byDate[r.date].defects[r.defect] || 0) + q;
+
+      // Stage-Wise per model
+      const smKey = `${r.model}|${r.stage}|${r.defect}|${r.issue}`;
+      if (!stageDefectModel[smKey]) stageDefectModel[smKey] = { model: r.model, stage: r.stage, defect: r.defect, issue: r.issue, qty: 0 };
+      stageDefectModel[smKey].qty += q;
+
+      // Line Top 5 per category
+      const lcdKey = `${r.line}|${r.category}|${r.defect}`;
+      if (!lineCatDefect[lcdKey]) lineCatDefect[lcdKey] = { line: r.line, category: r.category, defect: r.defect, qty: 0, issues: {} };
+      lineCatDefect[lcdKey].qty += q;
+      if (r.issue) lineCatDefect[lcdKey].issues[r.issue] = (lineCatDefect[lcdKey].issues[r.issue] || 0) + q;
+    }
+  }
+
+  const allDefectNames = Object.keys(defectPareto).sort((a, b) => defectPareto[b] - defectPareto[a] || a.localeCompare(b));
+  const allDefectNamesAlpha = [...allDefectNames].sort((a, b) => a.localeCompare(b));
+
+  return {
+    dates, lines, models, totals, byModel, byLine, byDate, byLineDate,
+    stageDefectModel, defectPareto, lineCatDefect, detailedItems,
+    allDefectNames, allDefectNamesAlpha
+  };
+}
+
+function calcKpis(obj) {
+  const rej = obj.prod > 0 ? obj.def / obj.prod : 0;
+  const fpy = obj.prod > 0 ? 1 - rej : 0;
+  return {
+    procRate: obj.prod > 0 ? obj.proc / obj.prod : 0,
+    rmdRate: obj.prod > 0 ? obj.rmd / obj.prod : 0,
+    smtRate: obj.prod > 0 ? obj.smt / obj.prod : 0,
+    rejRate: rej,
+    fpy
+  };
+}
+
+function getReviewMeta(ld) {
+  const k = calcKpis(ld);
+  if (ld.def === 0) {
+    return {
+      causes: "Zero Defects Recorded",
+      capa: "Process stable. Standard 5S & SOP maintenance.",
+      status: "Normal",
+      cls: "cell-ok"
+    };
+  }
+  const causes = ld.items.map(r => `[${r.category.toUpperCase()}] ${r.defect} (Cause: ${r.issue || "N/A"}) - Qty: ${r.inQty}`).join(";\n");
+  if (ld.prod > 0 && k.fpy < 0.97) {
+    return {
+      causes,
+      capa: "CRITICAL (Yield < 97%): Immediate 4M root cause analysis required. Audit solder paste/feeder/parameters.",
+      status: "Action Required",
+      cls: "cell-crit"
+    };
+  }
+  return {
+    causes,
+    capa: "Monitor defect trends. Preventive maintenance & operator verification.",
+    status: "Monitored",
+    cls: ""
+  };
+}
+
+// ===================== RENDERING =====================
+function renderAll() {
+  const rows = getFilteredRecords();
+  const A = buildAnalytics(rows);
+  renderKpiCards(A);
+
+  const tab = state.activeTab;
+  const root = document.getElementById("tabContent");
+  Object.values(state.charts).forEach(c => c && c.destroy());
+  state.charts = {};
+
+  if (tab === "dashboard") renderDashboard(root, A);
+  else if (tab === "lineSummary") renderLineSummary(root, A);
+  else if (tab === "modelSummary") renderModelSummary(root, A);
+  else if (tab === "monitoring") renderDefectMonitoring(root, A);
+  else if (tab === "stageWise") renderStageWise(root, A);
+  else if (tab === "lineDateReview") renderLineDateReview(root, A);
+  else if (tab === "top5Capa") renderTop5Capa(root, A);
+  else if (tab === "lineSheets") renderLineSheets(root, A);
+  else if (tab === "rawData") renderRawData(root, rows);
+}
+
+function renderKpiCards(A) {
+  const k = calcKpis(A.totals);
+  const fpyCls = A.totals.prod > 0 && k.fpy < 0.97 ? "color:var(--amber)" : "color:var(--green)";
+  document.getElementById("kpiRow").innerHTML = `
+    <div class="kpi"><div class="k-label">Production Qty</div><div class="k-val">${fmtInt(A.totals.prod)}</div><div class="k-sub">${A.dates.length} Days · ${A.lines.length} Lines</div></div>
+    <div class="kpi"><div class="k-label">Total Defects</div><div class="k-val">${fmtInt(A.totals.def)}</div><div class="k-sub">Pending Repair: ${fmtInt(A.totals.pending)}</div></div>
+    <div class="kpi"><div class="k-label">Overall FPY</div><div class="k-val" style="${fpyCls}">${fmtPct(k.fpy)}</div><div class="k-sub">Total Rej: ${fmtPct(k.rejRate)}</div></div>
+    <div class="kpi"><div class="k-label">Process Defects</div><div class="k-val">${fmtInt(A.totals.proc)}</div><div class="k-sub">${fmtPct(k.procRate)}</div></div>
+    <div class="kpi"><div class="k-label">RMD Defects</div><div class="k-val">${fmtInt(A.totals.rmd)}</div><div class="k-sub">${fmtPct(k.rmdRate)}</div></div>
+    <div class="kpi"><div class="k-label">SMT Defects</div><div class="k-val">${fmtInt(A.totals.smt)}</div><div class="k-sub">${fmtPct(k.smtRate)}</div></div>
+  `;
+}
+
+function renderDashboard(root, A) {
+  root.innerHTML = `
+    <div class="charts-grid">
+      <div class="card"><h3>Line-Wise FPY % vs 97% Target</h3><div class="chart-box"><canvas id="cLineFpy"></canvas></div></div>
+      <div class="card"><h3>Daily Rejection % & Defect Trend</h3><div class="chart-box"><canvas id="cDailyTrend"></canvas></div></div>
+      <div class="card"><h3>Category Breakdown by Line (Process / RMD / SMT)</h3><div class="chart-box"><canvas id="cCatStack"></canvas></div></div>
+      <div class="card"><h3>Top 10 Defects Pareto</h3><div class="chart-box"><canvas id="cPareto"></canvas></div></div>
+    </div>
+  `;
+  const lineLabels = A.lines.map(l => `Line ${l}`);
+  const lineFpys = A.lines.map(l => +(calcKpis(A.byLine[l]).fpy * 100).toFixed(2));
+  state.charts.cLineFpy = new Chart(document.getElementById("cLineFpy"), {
+    type: "bar",
+    data: {
+      labels: lineLabels,
+      datasets: [{
+        label: "FPY %",
+        data: lineFpys,
+        backgroundColor: lineFpys.map(v => v < 97 ? "rgba(239,68,68,0.75)" : "rgba(34,197,94,0.75)")
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { min: Math.max(0, Math.floor(Math.min(...lineFpys, 90) - 5)), max: 100 } },
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  state.charts.cDailyTrend = new Chart(document.getElementById("cDailyTrend"), {
+    type: "line",
+    data: {
+      labels: A.dates.map(fmtShortDate),
+      datasets: [
+        { label: "Rejection %", data: A.dates.map(d => +(calcKpis(A.byDate[d]).rejRate * 100).toFixed(2)), borderColor: "#38bdf8", tension: 0.25, yAxisID: "y" },
+        { label: "Total Defects", data: A.dates.map(d => A.byDate[d].def), borderColor: "#f59e0b", backgroundColor: "rgba(245,158,11,0.15)", fill: true, tension: 0.25, yAxisID: "y1" }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { y: { position: "left", title: { display: true, text: "Rej %" } }, y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "Qty" } } }
+    }
+  });
+
+  state.charts.cCatStack = new Chart(document.getElementById("cCatStack"), {
+    type: "bar",
+    data: {
+      labels: lineLabels,
+      datasets: [
+        { label: "Process", data: A.lines.map(l => A.byLine[l].proc), backgroundColor: "#38bdf8" },
+        { label: "RMD", data: A.lines.map(l => A.byLine[l].rmd), backgroundColor: "#f59e0b" },
+        { label: "SMT", data: A.lines.map(l => A.byLine[l].smt), backgroundColor: "#a855f7" }
+      ]
+    },
+    options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true } } }
+  });
+
+  const top10 = A.allDefectNames.slice(0, 10);
+  state.charts.cPareto = new Chart(document.getElementById("cPareto"), {
+    type: "bar",
+    data: {
+      labels: top10,
+      datasets: [{ label: "Defect Qty", data: top10.map(d => A.defectPareto[d]), backgroundColor: "#6366f1" }]
+    },
+    options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+  });
+}
+
+function renderLineSummary(root, A) {
+  const cols = A.lines;
+  const rowsSpec = [
+    ["Production Qty", o => fmtInt(o.prod), ""],
+    ["Process Defect Qty", o => fmtInt(o.proc), ""],
+    ["RMD Defect Qty", o => fmtInt(o.rmd), ""],
+    ["SMT Defect Qty", o => fmtInt(o.smt), ""],
+    ["Total Defects Qty", o => fmtInt(o.def), "row-total"],
+    ["Process Rej. Rate%", o => fmtPct(calcKpis(o).procRate), ""],
+    ["RMD Rej. Rate%", o => fmtPct(calcKpis(o).rmdRate), ""],
+    ["SMT Rej. Rate%", o => fmtPct(calcKpis(o).smtRate), ""],
+    ["Total Rejection Rate%", o => fmtPct(calcKpis(o).rejRate), ""],
+    ["FPY", o => fmtPct(calcKpis(o).fpy), "fpy"]
+  ];
+  let html = `<div class="card"><h3>Overall Line Summary</h3><div class="table-wrap"><table><thead><tr><th>Category</th>${cols.map(l => `<th class="num">Line ${l}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
+  for (const [label, fn, flag] of rowsSpec) {
+    html += `<tr class="${flag === "row-total" ? "row-total" : ""}"><td><strong>${label}</strong></td>`;
+    for (const l of cols) {
+      const o = A.byLine[l];
+      const fpy = calcKpis(o).fpy;
+      const cls = flag === "fpy" && o.prod > 0 ? (fpy < 0.97 ? "cell-crit" : "cell-ok") : "";
+      html += `<td class="num ${cls}">${fn(o)}</td>`;
+    }
+    html += `<td class="num"><strong>${fn(A.totals)}</strong></td></tr>`;
+  }
+  html += `</tbody></table></div></div>`;
+  root.innerHTML = html;
+}
+
+function renderModelSummary(root, A) {
+  let html = `<div class="card"><h3>Overall Model Summary (${A.models.length} Models)</h3><div class="table-wrap"><table><thead><tr>
+    <th>Model</th><th class="num">Prod Qty</th><th class="num">Process</th><th class="num">RMD</th><th class="num">SMT</th><th class="num">Total Def</th>
+    <th class="num">Process %</th><th class="num">RMD %</th><th class="num">SMT %</th><th class="num">Total Rej %</th><th class="num">FPY %</th>
+  </tr></thead><tbody>`;
+  for (const m of A.models) {
+    const o = A.byModel[m], k = calcKpis(o);
+    const cls = o.prod === 0 ? "cell-warn" : (k.fpy < 0.97 ? "cell-crit" : "cell-ok");
+    html += `<tr><td><strong>${m}</strong></td><td class="num">${fmtInt(o.prod)}</td><td class="num">${fmtInt(o.proc)}</td><td class="num">${fmtInt(o.rmd)}</td><td class="num">${fmtInt(o.smt)}</td><td class="num"><strong>${fmtInt(o.def)}</strong></td>
+      <td class="num">${fmtPct(k.procRate)}</td><td class="num">${fmtPct(k.rmdRate)}</td><td class="num">${fmtPct(k.smtRate)}</td><td class="num">${fmtPct(k.rejRate)}</td><td class="num ${cls}">${fmtPct(k.fpy)}</td></tr>`;
+  }
+  const tk = calcKpis(A.totals);
+  html += `<tr class="row-total"><td>Total</td><td class="num">${fmtInt(A.totals.prod)}</td><td class="num">${fmtInt(A.totals.proc)}</td><td class="num">${fmtInt(A.totals.rmd)}</td><td class="num">${fmtInt(A.totals.smt)}</td><td class="num">${fmtInt(A.totals.def)}</td>
+    <td class="num">${fmtPct(tk.procRate)}</td><td class="num">${fmtPct(tk.rmdRate)}</td><td class="num">${fmtPct(tk.smtRate)}</td><td class="num">${fmtPct(tk.rejRate)}</td><td class="num">${fmtPct(tk.fpy)}</td></tr></tbody></table></div></div>`;
+  root.innerHTML = html;
+}
+
+function renderDefectMonitoring(root, A) {
+  let html = `<div class="card"><h3>Defect Monitoring (Line × Date Matrix)</h3><div class="table-wrap"><table><thead><tr><th>Line</th>${A.dates.map(d => `<th class="num">${fmtShortDate(d)}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
+  for (const l of A.lines) {
+    html += `<tr><td><strong>Line ${l}</strong></td>`;
+    for (const d of A.dates) {
+      const ld = A.byLineDate[`${l}|${d}`];
+      const def = ld ? ld.def : 0;
+      const cls = ld && ld.prod > 0 && calcKpis(ld).fpy < 0.97 ? "cell-crit" : "";
+      html += `<td class="num ${cls}">${fmtInt(def)}</td>`;
+    }
+    html += `<td class="num"><strong>${fmtInt(A.byLine[l].def)}</strong></td></tr>`;
+  }
+  html += `<tr class="row-total"><td>Total Defects</td>${A.dates.map(d => `<td class="num">${fmtInt(A.byDate[d].def)}</td>`).join("")}<td class="num">${fmtInt(A.totals.def)}</td></tr>`;
+  html += `<tr class="row-total"><td>Total Prod</td>${A.dates.map(d => `<td class="num">${fmtInt(A.byDate[d].prod)}</td>`).join("")}<td class="num">${fmtInt(A.totals.prod)}</td></tr>`;
+  html += `<tr class="row-total"><td>Def Percentage</td>${A.dates.map(d => `<td class="num">${fmtPct(calcKpis(A.byDate[d]).rejRate)}</td>`).join("")}<td class="num">${fmtPct(calcKpis(A.totals).rejRate)}</td></tr>`;
+  html += `<tr class="row-total"><td>Line FPY</td>${A.dates.map(d => `<td class="num">${fmtPct(calcKpis(A.byDate[d]).fpy)}</td>`).join("")}<td class="num">${fmtPct(calcKpis(A.totals).fpy)}</td></tr>`;
+  html += `</tbody></table></div></div>`;
+  root.innerHTML = html;
+}
+
+function renderStageWise(root, A) {
+  const stageByModel = {};
+  for (const item of Object.values(A.stageDefectModel)) {
+    (stageByModel[item.model] ||= []).push(item);
+  }
+  let html = `<div class="card"><h3>Stage-Wise Model Summary Reports</h3>`;
+  for (const m of A.models) {
+    const mo = A.byModel[m], mk = calcKpis(mo);
+    const items = (stageByModel[m] || []).sort((a, b) => b.qty - a.qty);
+    // group by stage ordered by stage total desc
+    const stTotals = {};
+    items.forEach(x => { stTotals[x.stage] = (stTotals[x.stage] || 0) + x.qty; });
+    const stages = Object.keys(stTotals).sort((a, b) => stTotals[b] - stTotals[a]);
+    const badgeCls = mo.prod === 0 ? "warn" : (mk.fpy < 0.97 ? "crit" : "ok");
+    html += `<div class="model-block">
+      <div class="model-head" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'block':'none'">
+        <strong>${m}</strong>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <span class="badge">Input: ${fmtInt(mo.prod)}</span>
+          <span class="badge">Defects: ${fmtInt(mo.def)}</span>
+          <span class="badge ${badgeCls}">Rej: ${fmtPct(mk.rejRate)} · FPY: ${fmtPct(mk.fpy)}</span>
+        </div>
+      </div>
+      <div style="display:block;">
+        ${items.length ? `<table><thead><tr><th>Stage</th><th>Defect Name</th><th class="num">Total Defect Qty</th><th class="num">Total Defect Rate</th><th>Analysis</th></tr></thead><tbody>
+          ${stages.flatMap(st => items.filter(x => x.stage === st).map((x, idx, arr) => `<tr>
+            ${idx === 0 ? `<td rowspan="${arr.length}"><strong>${st || "-"}</strong></td>` : ""}
+            <td>${x.defect}</td>
+            <td class="num">${x.qty}</td>
+            <td class="num">${mo.prod > 0 ? fmtPct(x.qty / mo.prod) : "0.00%"}</td>
+            <td>${x.issue}</td>
+          </tr>`)).join("")}
+        </tbody></table>` : `<div style="padding:10px 14px;color:var(--muted);font-size:0.82rem;">Zero defects recorded.</div>`}
+      </div>
+    </div>`;
+  }
+  html += `</div>`;
+  root.innerHTML = html;
+}
+
+function renderLineDateReview(root, A) {
+  const ldList = Object.values(A.byLineDate).sort((a, b) => Number(a.line) - Number(b.line) || a.date.localeCompare(b.date));
+  let html = `<div class="card"><h3>Line & Date Defect Review & Improvement Report</h3><div class="table-wrap"><table><thead><tr>
+    <th>Line</th><th>Date</th><th class="num">Input</th><th class="num">Process</th><th class="num">RMD</th><th class="num">SMT</th><th class="num">Total Def</th>
+    <th class="num">Rej %</th><th class="num">FPY %</th><th>Defect Causes / Root Cause</th><th>CAPA Findings</th><th>Status</th>
+  </tr></thead><tbody>`;
+  for (const ld of ldList) {
+    const k = calcKpis(ld), rev = getReviewMeta(ld);
+    html += `<tr>
+      <td><strong>${ld.line}</strong></td><td>${fmtShortDate(ld.date)}</td>
+      <td class="num">${fmtInt(ld.prod)}</td><td class="num">${ld.proc}</td><td class="num">${ld.rmd}</td><td class="num">${ld.smt}</td><td class="num"><strong>${ld.def}</strong></td>
+      <td class="num">${fmtPct(k.rejRate)}</td><td class="num ${rev.cls}">${fmtPct(k.fpy)}</td>
+      <td style="max-width:340px;white-space:pre-line;font-size:0.74rem;">${rev.causes}</td>
+      <td style="max-width:250px;font-size:0.75rem;">${rev.capa}</td>
+      <td class="${rev.cls}">${rev.status}</td>
+    </tr>`;
+  }
+  const tk = calcKpis(A.totals);
+  html += `<tr class="row-total"><td>Total</td><td>All Dates</td><td class="num">${fmtInt(A.totals.prod)}</td><td class="num">${fmtInt(A.totals.proc)}</td><td class="num">${fmtInt(A.totals.rmd)}</td><td class="num">${fmtInt(A.totals.smt)}</td><td class="num">${fmtInt(A.totals.def)}</td><td class="num">${fmtPct(tk.rejRate)}</td><td class="num">${fmtPct(tk.fpy)}</td><td colspan="3">Plant Quality & Yield Summary</td></tr>`;
+  html += `</tbody></table></div></div>`;
+
+  html += `<div class="card"><h3>Detailed Defect Cause Review & Action Item Log (${A.detailedItems.length} rows)</h3><div class="table-wrap"><table><thead><tr>
+    <th>Line</th><th>Date</th><th>Model</th><th>Stage</th><th>Category</th><th>Defect Name</th><th class="num">Process</th><th class="num">RMD</th><th class="num">SMT</th><th class="num">Total</th><th>Defect Cause</th><th>CAPA Action</th>
+  </tr></thead><tbody>`;
+  for (const r of A.detailedItems.slice(0, 600)) {
+    html += `<tr><td>${r.line}</td><td>${fmtShortDate(r.date)}</td><td>${r.model}</td><td>${r.stage}</td><td>${r.category}</td><td>${r.defect}</td>
+      <td class="num">${r.category==="Process"?r.inQty:0}</td><td class="num">${r.category==="RMD"?r.inQty:0}</td><td class="num">${r.category==="SMT"?r.inQty:0}</td><td class="num"><strong>${r.inQty}</strong></td>
+      <td>${r.issue}</td><td style="font-size:0.75rem;color:var(--muted);">Root cause verification on ${r.defect}. Verify machine parameters & operator adherence.</td></tr>`;
+  }
+  html += `</tbody></table></div></div>`;
+  root.innerHTML = html;
+}
+
+function getLineTop5Rows(A, line) {
+  const input = A.byLine[line]?.prod || 0;
+  const rows = [];
+  for (const cat of ["Process", "RMD", "SMT"]) {
+    const list = Object.values(A.lineCatDefect)
+      .filter(x => x.line === line && x.category === cat)
+      .sort((a, b) => b.qty - a.qty)
+      .slice(0, 5);
+    for (let i = 0; i < 5; i++) {
+      const item = list[i];
+      if (item) {
+        const issues = Object.entries(item.issues).sort((a, b) => b[1] - a[1]).map(e => e[0]).join("; ") || "N/A";
+        const key = `${line}|${cat}|${item.defect}`;
+        const saved = state.capaMap[key] || {};
+        rows.push({
+          line, cat, rank: `#${i + 1}`, defect: item.defect, qty: item.qty,
+          rate: input > 0 ? item.qty / input : 0, cause: issues, key,
+          action: saved.action ?? `[Enter Action Plan / CAPA for ${item.defect}]`,
+          owner: saved.owner ?? `[Assign Owner]`,
+          targetDate: saved.targetDate ?? `[Target Date]`,
+          status: saved.status ?? "Open",
+          empty: false
+        });
+      } else {
+        rows.push({
+          line, cat, rank: `#${i + 1}`, defect: "[No Defect Recorded - Available for Action Writing]", qty: 0,
+          rate: 0, cause: "None recorded", key: "",
+          action: "[Optional Action Writing Slot]", owner: "-", targetDate: "-", status: "Closed", empty: true
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+function updateCapa(key, field, val) {
+  if (!key) return;
+  if (!state.capaMap[key]) state.capaMap[key] = {};
+  state.capaMap[key][field] = val;
+  state.capaMap[key].updatedAt = new Date().toISOString();
+  persistState();
+  toast("CAPA saved locally.");
+}
+
+function renderTop5Capa(root, A) {
+  let html = `<div class="card"><h3>Line-Wise Top 5 Defect Analysis (Process, RMD, SMT) & Editable CAPA Log</h3>`;
+  for (const l of A.lines) {
+    const lo = A.byLine[l], lk = calcKpis(lo);
+    const rows = getLineTop5Rows(A, l);
+    html += `<div class="model-block">
+      <div class="model-head">
+        <strong>▶ Line ${l} | Total Input: ${fmtInt(lo.prod)} | Total Defects: ${fmtInt(lo.def)}</strong>
+        <span class="badge ${lk.fpy < 0.97 ? "crit" : "ok"}">FPY: ${fmtPct(lk.fpy)}</span>
+      </div>
+      <div class="table-wrap"><table><thead><tr>
+        <th>Category</th><th>Rank</th><th>Defect Name</th><th class="num">Qty</th><th class="num">Rate%</th><th>Defect Cause</th>
+        <th>CAPA Action Plan (Editable)</th><th>Owner</th><th>Target Date</th><th>Status</th>
+      </tr></thead><tbody>
+      ${rows.map(r => `<tr>
+        <td><strong>${r.cat}</strong></td><td>${r.rank}</td><td>${r.defect}</td><td class="num">${r.qty}</td><td class="num">${fmtPct(r.rate)}</td>
+        <td style="font-size:0.75rem;">${r.cause}</td>
+        <td>${r.empty ? r.action : `<input class="capa-input" value="${r.action.replace(/"/g,'&quot;')}" onchange="updateCapa('${r.key}','action',this.value)" />`}</td>
+        <td>${r.empty ? "-" : `<input style="width:110px" value="${r.owner.replace(/"/g,'&quot;')}" onchange="updateCapa('${r.key}','owner',this.value)" />`}</td>
+        <td>${r.empty ? "-" : `<input style="width:110px" value="${r.targetDate.replace(/"/g,'&quot;')}" onchange="updateCapa('${r.key}','targetDate',this.value)" />`}</td>
+        <td>${r.empty ? "Closed" : `<select onchange="updateCapa('${r.key}','status',this.value)">
+          ${["Open","In Progress","Closed"].map(s => `<option ${r.status===s?"selected":""}>${s}</option>`).join("")}
+        </select>`}</td>
+      </tr>`).join("")}
+      </tbody></table></div>
+    </div>`;
+  }
+  html += `</div>`;
+  root.innerHTML = html;
+}
+
+function renderLineSheets(root, A) {
+  if (!state.selectedLineTab || !A.lines.includes(state.selectedLineTab)) state.selectedLineTab = A.lines[0] || "";
+  const cur = state.selectedLineTab;
+  let html = `<div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;align-items:start;">
+    <div class="card">
+      <h3>Line Report:
+        <select onchange="state.selectedLineTab=this.value;renderAll()">
+          ${A.lines.map(l => `<option value="${l}" ${l===cur?"selected":""}>Line ${l}</option>`).join("")}
+        </select>
+      </h3>`;
+  if (cur && A.byLine[cur]) {
+    const lo = A.byLine[cur];
+    html += `<div class="table-wrap"><table><thead><tr><th>Metric / Defect</th>${A.dates.map(d => `<th class="num">${fmtShortDate(d)}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
+    const kpiRows = [
+      ["Prod Qty", o => fmtInt(o.prod)], ["Process Defect", o => fmtInt(o.proc)], ["RMD Defect", o => fmtInt(o.rmd)],
+      ["SMT Defect", o => fmtInt(o.smt)], ["Total Defect", o => fmtInt(o.def)],
+      ["Process Rate", o => fmtPct(calcKpis(o).procRate)], ["RMD Rate", o => fmtPct(calcKpis(o).rmdRate)],
+      ["SMT Rate", o => fmtPct(calcKpis(o).smtRate)], ["Total Rej Rate", o => fmtPct(calcKpis(o).rejRate)], ["FPY", o => fmtPct(calcKpis(o).fpy)]
+    ];
+    for (const [lbl, fn] of kpiRows) {
+      html += `<tr class="${lbl==="Total Defect"||lbl==="FPY"?"row-total":""}"><td><strong>${lbl}</strong></td>
+        ${A.dates.map(d => `<td class="num">${fn(lo.byDate[d] || {prod:0,proc:0,rmd:0,smt:0,def:0})}</td>`).join("")}
+        <td class="num"><strong>${fn(lo)}</strong></td></tr>`;
+    }
+    for (const defName of A.allDefectNamesAlpha) {
+      html += `<tr><td>${defName}</td>
+        ${A.dates.map(d => `<td class="num">${(lo.byDate[d]?.defects[defName]) || 0}</td>`).join("")}
+        <td class="num"><strong>${lo.defectsByName[defName] || 0}</strong></td></tr>`;
+    }
+    html += `</tbody></table></div>`;
+  }
+  html += `</div><div class="card"><h3>Top Defects (Pareto)</h3><div class="table-wrap"><table><thead><tr><th>#</th><th>Defect</th><th class="num">Qty</th><th class="num">Share%</th></tr></thead><tbody>
+    ${A.allDefectNames.map((d, i) => `<tr><td>${i+1}</td><td>${d}</td><td class="num">${fmtInt(A.defectPareto[d])}</td><td class="num">${A.totals.def>0?fmtPct(A.defectPareto[d]/A.totals.def):"0.00%"}</td></tr>`).join("")}
+  </tbody></table></div></div></div>`;
+  root.innerHTML = html;
+}
+
+function renderRawData(root, rows) {
+  root.innerHTML = `
+    <div class="card">
+      <h3>Raw Buds Records (${rows.length} shown of ${state.records.length} total)
+        <button class="danger" onclick="clearAllData()">🗑️ Clear All Local Data</button>
+      </h3>
+      <div class="table-wrap"><table><thead><tr>
+        <th>Date</th><th>Shift</th><th>Model</th><th>Colour</th><th>Line</th><th>Defect</th><th>Issue</th><th>Stage</th><th>Action</th>
+        <th class="num">In</th><th class="num">Out</th><th class="num">Pend</th><th class="num">Input</th><th>Category</th><th>WIP</th>
+      </tr></thead><tbody>
+      ${rows.slice(0, 500).map(r => `<tr>
+        <td>${r.date}</td><td>${r.shift}</td><td>${r.model}</td><td>${r.colour}</td><td>${r.line}</td>
+        <td>${r.defect}</td><td>${r.issue}</td><td>${r.stage}</td><td>${r.action}</td>
+        <td class="num">${r.inQty}</td><td class="num">${r.outQty}</td><td class="num">${r.pendingQty}</td><td class="num">${r.inputQty||""}</td>
+        <td>${r.category}</td><td>${r.wip?"WIP":""}</td>
+      </tr>`).join("")}
+      </tbody></table></div>
+    </div>
+  `;
+}
+
+// ===================== EXCEL EXPORT (FULL MASTER QUALITY REPORT) =====================
+const S_HDR_PINK = { fill: { fgColor: { rgb: "F4CCCC" } }, font: { bold: true }, border: { top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"} } };
+const S_PEACH = { fill: { fgColor: { rgb: "FCE4D6" } }, font: { bold: true }, border: { top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"} } };
+const S_BLUE = { fill: { fgColor: { rgb: "D9E1F2" } }, border: { top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"} } };
+const S_YELLOW = { fill: { fgColor: { rgb: "FFFF00" } }, font: { bold: true }, border: { top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"} } };
+const S_GREEN = { fill: { fgColor: { rgb: "E2EFDA" } }, font: { bold: true }, border: { top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"} } };
+const S_CELL = { border: { top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"} } };
+
+function styleCell(ws, r, c, style, numFmt) {
+  const addr = XLSX.utils.encode_cell({ r, c });
+  if (!ws[addr]) ws[addr] = { t: "s", v: "" };
+  ws[addr].s = style;
+  if (numFmt) ws[addr].z = numFmt;
+}
+
+function exportMasterWorkbook() {
+  const rows = getFilteredRecords();
+  if (!rows.length) return alert("No records to export. Upload Buds Excel or refresh feed first.");
+  const A = buildAnalytics(rows);
+  const wb = XLSX.utils.book_new();
+
+  // 1. Index
+  const idxAoa = [[], [], [], ["Master Quality Report Navigation"], []];
+  const navSheets = ["Overall Model Summary", "Overall Line Summary", "Defect Monitoring", "Stage-Wise Reports", "Line & Date Defect Review", "Line Wise Top 5 Defects", "Top Defects", ...A.lines];
+  navSheets.forEach(s => idxAoa.push([`▶ Go to: ${s}`]));
+  const wsIdx = XLSX.utils.aoa_to_sheet(idxAoa);
+  navSheets.forEach((s, i) => {
+    const addr = XLSX.utils.encode_cell({ r: 5 + i, c: 0 });
+    wsIdx[addr].l = { Target: `#'${s}'!A1` };
+  });
+  wsIdx["!cols"] = [{ wch: 42 }];
+  XLSX.utils.book_append_sheet(wb, wsIdx, "Index");
+
+  // 2. Stage-Wise Reports
+  const stageAoa = [[], ["", "", "", "Stage-Wise Model Summary Reports"], ["", "", "", "🔙 Back to Index"], []];
+  const stMerges = [];
+  const stageByModel = {};
+  Object.values(A.stageDefectModel).forEach(x => (stageByModel[x.model] ||= []).push(x));
+  for (const m of A.models) {
+    const mo = A.byModel[m], mk = calcKpis(mo);
+    const rModel = stageAoa.length;
+    stageAoa.push(["Model", m, "", "", ""]);
+    stMerges.push({ s:{r:rModel,c:1}, e:{r:rModel,c:4} });
+    const rKpi = stageAoa.length;
+    stageAoa.push([`Input: ${mo.prod}`, "", `Rej Rate:\n${fmtPct(mk.rejRate)}`, `FPY: ${fmtPct(mk.fpy)}`, ""]);
+    stMerges.push({ s:{r:rKpi,c:0}, e:{r:rKpi,c:1} }, { s:{r:rKpi,c:3}, e:{r:rKpi,c:4} });
+    stageAoa.push(["Stage", "Defect Name", "Total Defect Qty", "Total Defect Rate", "Analysis"]);
+    const items = (stageByModel[m] || []).sort((a, b) => b.qty - a.qty);
+    const stTotals = {};
+    items.forEach(x => { stTotals[x.stage] = (stTotals[x.stage] || 0) + x.qty; });
+    const stages = Object.keys(stTotals).sort((a, b) => stTotals[b] - stTotals[a]);
+    for (const st of stages) {
+      const sub = items.filter(x => x.stage === st);
+      const startR = stageAoa.length;
+      sub.forEach((x, idx) => {
+        stageAoa.push([idx === 0 ? st : "", x.defect, x.qty, mo.prod > 0 ? x.qty / mo.prod : 0, x.issue]);
+      });
+      if (sub.length > 1) stMerges.push({ s:{r:startR,c:0}, e:{r:startR+sub.length-1,c:0} });
+    }
+    stageAoa.push([], []);
+  }
+  const wsStage = XLSX.utils.aoa_to_sheet(stageAoa);
+  wsStage["!merges"] = stMerges;
+  wsStage["!cols"] = [{wch:12},{wch:24},{wch:18},{wch:18},{wch:28}];
+  XLSX.utils.book_append_sheet(wb, wsStage, "Stage-Wise Reports");
+
+  // 3 & 4. Overall Model Summary & Overall Line Summary
+  function buildMatrixSheet(title, colKeys, objMap, isLine = false) {
+    const aoa = [[], ["", "", "", title], ["", "", "", "🔙 Back to Index"], [],
+      ["Category", ...colKeys.map(k => isLine ? Number(k) || k : k), "Total"],
+      ["Production Qty", ...colKeys.map(k => objMap[k].prod), A.totals.prod],
+      ["Process Defect Qty", ...colKeys.map(k => objMap[k].proc), A.totals.proc],
+      ["RMD Defect Qty", ...colKeys.map(k => objMap[k].rmd), A.totals.rmd],
+      ["SMT Defect Qty", ...colKeys.map(k => objMap[k].smt), A.totals.smt],
+      ["Total Defects Qty", ...colKeys.map(k => objMap[k].def), A.totals.def],
+      ["Process Rej. Rate%", ...colKeys.map(k => calcKpis(objMap[k]).procRate), calcKpis(A.totals).procRate],
+      ["RMD Rej. Rate%", ...colKeys.map(k => calcKpis(objMap[k]).rmdRate), calcKpis(A.totals).rmdRate],
+      ["SMT Rej. Rate%", ...colKeys.map(k => calcKpis(objMap[k]).smtRate), calcKpis(A.totals).smtRate],
+      ["Total Rejection Rate%", ...colKeys.map(k => calcKpis(objMap[k]).rejRate), calcKpis(A.totals).rejRate],
+      ["FPY", ...colKeys.map(k => calcKpis(objMap[k]).fpy), calcKpis(A.totals).fpy]
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const totalCols = colKeys.length + 2;
+    for (let c = 0; c < totalCols; c++) {
+      styleCell(ws, 4, c, S_HDR_PINK);
+      styleCell(ws, 5, c, S_PEACH);
+      for (let r = 6; r <= 9; r++) styleCell(ws, r, c, S_BLUE);
+      for (let r = 10; r <= 14; r++) styleCell(ws, r, c, S_YELLOW, "0.00%");
+    }
+    ws["!cols"] = [{wch:22}, ...colKeys.map(() => ({wch:15})), {wch:14}];
+    return ws;
+  }
+  XLSX.utils.book_append_sheet(wb, buildMatrixSheet("Overall Model Summary", A.models, A.byModel, false), "Overall Model Summary");
+  XLSX.utils.book_append_sheet(wb, buildMatrixSheet("Overall Line Summary", A.lines, A.byLine, true), "Overall Line Summary");
+
+  // 5. Defect Monitoring
+  const monAoa = [[], ["", "", "", "Defect Monitoring"], ["", "", "", "🔙 Back to Index"], [],
+    ["Defect Monitoring", ...A.dates.map(fmtShortDate), "Total"],
+    ...A.lines.map(l => [Number(l)||l, ...A.dates.map(d => A.byLineDate[`${l}|${d}`]?.def || 0), A.byLine[l].def]),
+    ["Total Defects", ...A.dates.map(d => A.byDate[d].def), A.totals.def],
+    ["Total Prod", ...A.dates.map(d => A.byDate[d].prod), A.totals.prod],
+    ["Def Percentage", ...A.dates.map(d => calcKpis(A.byDate[d]).rejRate), calcKpis(A.totals).rejRate],
+    ["Line FPY", ...A.dates.map(d => calcKpis(A.byDate[d]).fpy), calcKpis(A.totals).fpy]
+  ];
+  const wsMon = XLSX.utils.aoa_to_sheet(monAoa);
+  const monLast = 5 + A.lines.length;
+  for (let c = 0; c < A.dates.length + 2; c++) {
+    styleCell(wsMon, 4, c, c === 0 ? S_BLUE : S_HDR_PINK);
+    for (let r = monLast; r <= monLast + 3; r++) styleCell(wsMon, r, c, S_GREEN, r >= monLast + 2 ? "0.00%" : undefined);
+  }
+  XLSX.utils.book_append_sheet(wb, wsMon, "Defect Monitoring");
+
+  // 6. Line & Date Defect Review
+  const ldList = Object.values(A.byLineDate).sort((a, b) => Number(a.line) - Number(b.line) || a.date.localeCompare(b.date));
+  const revAoa = [[], ["", "", "", "Line & Date Defect Review & Improvement Report"], ["", "", "", "🔙 Back to Index"], [],
+    ["Reference: Line & Date Quality Review (Process, RMD, SMT Defects, Causes & CAPA Improvement Actions)"],
+    ["Line", "Date", "Input Qty", "Process Defect", "RMD Defect", "SMT Defect", "Total Defect", "Rej Rate%", "FPY (Yield%)", "Defect Causes / Root Cause Analysis", "Review Findings & Improvement Actions (CAPA)", "Review Status", "Line Report Link"]
+  ];
+  ldList.forEach(ld => {
+    const k = calcKpis(ld), rm = getReviewMeta(ld);
+    revAoa.push([Number(ld.line)||ld.line, fmtShortDate(ld.date), ld.prod, ld.proc, ld.rmd, ld.smt, ld.def, k.rejRate, k.fpy, rm.causes, rm.capa, rm.status, `▶ Go to ${ld.line}`]);
+  });
+  const tk = calcKpis(A.totals);
+  revAoa.push(["Total", "All Dates", A.totals.prod, A.totals.proc, A.totals.rmd, A.totals.smt, A.totals.def, tk.rejRate, tk.fpy, "Plant Quality & Yield Summary", "Execute cross-functional improvement (CAPA) on top contributors across Process, RMD and SMT.", "Action Required", ""]);
+  revAoa.push([], []);
+  const detTitleRow = revAoa.length;
+  revAoa.push(["Detailed Defect Cause Review & Action Item Log (Itemized by Line, Date & Root Cause)"]);
+  revAoa.push(["Line", "Date", "Model", "Stage", "Category", "Defect Name", "Process Qty", "RMD Qty", "SMT Qty", "Defect Qty", "Defect Cause / Root Cause Analysis", "Review Findings & Corrective Action (CAPA)", "Navigation Link"]);
+  A.detailedItems.forEach(r => {
+    revAoa.push([Number(r.line)||r.line, fmtShortDate(r.date), r.model, r.stage, r.category, r.defect, r.category==="Process"?r.inQty:0, r.category==="RMD"?r.inQty:0, r.category==="SMT"?r.inQty:0, r.inQty, r.issue, `Root cause verification on ${r.defect}. Verify machine parameters & operator adherence.`, `▶ Go to ${r.line}`]);
+  });
+  const wsRev = XLSX.utils.aoa_to_sheet(revAoa);
+  wsRev["!merges"] = [{s:{r:4,c:0},e:{r:4,c:12}}, {s:{r:detTitleRow,c:0},e:{r:detTitleRow,c:12}}];
+  for (let r = 6; r < 6 + ldList.length + 1; r++) {
+    styleCell(wsRev, r, 7, S_CELL, "0.00%");
+    styleCell(wsRev, r, 8, S_CELL, "0.00%");
+  }
+  XLSX.utils.book_append_sheet(wb, wsRev, "Line & Date Defect Review");
+
+  // 7. Line Wise Top 5 Defects
+  const top5Aoa = [[], ["", "", "", "Line-Wise Top 5 Defect Analysis (Process, RMD, SMT) & Action Plan"], ["", "", "", "🔙 Back to Index"], [],
+    ["Line-Wise Top 5 Defect Analysis (Process, RMD, SMT Separate) & Corrective Action Writing Log"]
+  ];
+  const top5Merges = [{s:{r:4,c:0},e:{r:4,c:11}}];
+  for (const l of A.lines) {
+    const lo = A.byLine[l], lk = calcKpis(lo);
+    const bRow = top5Aoa.length;
+    top5Aoa.push([`▶ Line: ${l} | Total Input: ${fmtInt(lo.prod)} | Total Defects: ${fmtInt(lo.def)} | FPY: ${fmtPct(lk.fpy)}`, "", "", "", "", "", "", "", "", "", "", `▶ Go to ${l}`]);
+    top5Merges.push({s:{r:bRow,c:0},e:{r:bRow,c:10}});
+    top5Aoa.push(["Line", "Category", "Rank", "Defect Name", "Defect Qty", "Defect Rate%", "Defect Cause / Failure Analysis", "Corrective & Preventive Action (CAPA) - Enter Action Plan", "Action Owner", "Target Date", "Status", "Line Link"]);
+    getLineTop5Rows(A, l).forEach(r => {
+      top5Aoa.push([Number(r.line)||r.line, r.cat, r.rank, r.defect, r.qty, r.rate, r.cause, r.action, r.owner, r.targetDate, r.status, `▶ Go to ${r.line}`]);
+    });
+    top5Aoa.push([]);
+  }
+  const wsTop5 = XLSX.utils.aoa_to_sheet(top5Aoa);
+  wsTop5["!merges"] = top5Merges;
+  wsTop5["!cols"] = [{wch:8},{wch:10},{wch:7},{wch:36},{wch:11},{wch:12},{wch:28},{wch:40},{wch:16},{wch:14},{wch:10},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, wsTop5, "Line Wise Top 5 Defects");
+
+  // 8. Top Defects
+  const tdAoa = [[], ["", "", "", "Top Defects List"], ["", "", "", "🔙 Back to Index"], [], ["Defects", "Qty"],
+    ...A.allDefectNames.map(d => [d, A.defectPareto[d]])
+  ];
+  const wsTd = XLSX.utils.aoa_to_sheet(tdAoa);
+  styleCell(wsTd, 4, 0, S_HDR_PINK); styleCell(wsTd, 4, 1, S_HDR_PINK);
+  XLSX.utils.book_append_sheet(wb, wsTd, "Top Defects");
+
+  // 9. Individual Line Sheets
+  for (const l of A.lines) {
+    const lo = A.byLine[l];
+    const lAoa = [[], ["", "", "", `Line Report: ${l}`], ["", "", "", "🔙 Back to Index"], ["", "", "", "🎯 View Top 5 Defects (Process, RMD, SMT) & Action Plan"],
+      ["Date", ...A.dates.map(fmtShortDate), "Total"],
+      ["Prod Qty", ...A.dates.map(d => lo.byDate[d]?.prod || 0), lo.prod],
+      ["Process Defect", ...A.dates.map(d => lo.byDate[d]?.proc || 0), lo.proc],
+      ["RMD Defect", ...A.dates.map(d => lo.byDate[d]?.rmd || 0), lo.rmd],
+      ["SMT Defect", ...A.dates.map(d => lo.byDate[d]?.smt || 0), lo.smt],
+      ["Total Defect", ...A.dates.map(d => lo.byDate[d]?.def || 0), lo.def],
+      ["Process Rate", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).procRate), calcKpis(lo).procRate],
+      ["RMD Rate", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).rmdRate), calcKpis(lo).rmdRate],
+      ["SMT Rate", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).smtRate), calcKpis(lo).smtRate],
+      ["Total Rej Rate", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).rejRate), calcKpis(lo).rejRate],
+      ["FPY", ...A.dates.map(d => calcKpis(lo.byDate[d]||{prod:0,proc:0,rmd:0,smt:0,def:0}).fpy), calcKpis(lo).fpy],
+      ...A.allDefectNamesAlpha.map(dn => [dn, ...A.dates.map(d => lo.byDate[d]?.defects[dn] || 0), lo.defectsByName[dn] || 0])
+    ];
+    const wsL = XLSX.utils.aoa_to_sheet(lAoa);
+    for (let c = 0; c < A.dates.length + 2; c++) {
+      styleCell(wsL, 4, c, S_HDR_PINK);
+      styleCell(wsL, 5, c, S_PEACH);
+      for (let r = 6; r <= 9; r++) styleCell(wsL, r, c, S_BLUE);
+      for (let r = 10; r <= 14; r++) styleCell(wsL, r, c, S_YELLOW, "0.00%");
+    }
+    XLSX.utils.book_append_sheet(wb, wsL, String(l));
+  }
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `Master_Quality_Report_Buds_${stamp}.xlsx`);
+  toast("Exported Master Quality Report (.xlsx)!");
+}
+
+// ===================== OCR / PASTE SCREENSHOT =====================
+function openOcrModal() { document.getElementById("ocrModal").showModal(); }
+async function runOcrOnBlob(blob) {
+  const st = document.getElementById("ocrStatus");
+  st.textContent = "Running Tesseract OCR...";
+  const res = await Tesseract.recognize(blob, "eng");
+  document.getElementById("ocrText").value = res.data.text || "";
+  st.textContent = "OCR complete. Review lines (Date, Model, Line, Defect, Issue, Stage, Qty, Input, Category) and click Parse & Add.";
+}
+document.getElementById("ocrFile").addEventListener("change", e => {
+  if (e.target.files[0]) runOcrOnBlob(e.target.files[0]);
+});
+window.addEventListener("paste", e => {
+  if (!document.getElementById("ocrModal").open) return;
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
+  if (item) runOcrOnBlob(item.getAsFile());
+});
+async function parseOcrLines() {
+  const txt = document.getElementById("ocrText").value.trim();
+  if (!txt) return;
+  const lines = txt.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const parsed = [];
+  lines.forEach((ln, idx) => {
+    const parts = ln.split(/[,\t|]+/).map(s => s.trim());
+    if (parts.length < 4) return;
+    const date = parseExcelDate(parts[0]) || new Date().toISOString().slice(0, 10);
+    const rec = {
+      date, shift: "DAY", model: parts[1] || "UNKNOWN", colour: "",
+      line: normLine(parts[2] || "1"), defect: parts[3] || "", issue: parts[4] || "",
+      stage: (parts[5] || "BT").toUpperCase(), action: "Refix",
+      inQty: toNum(parts[6]), outQty: toNum(parts[6]), pendingQty: 0,
+      inputQty: toNum(parts[7]), category: normCategory(parts[8] || "Process"),
+      wip: false, source: "manual"
+    };
+    rec.sig = makeSig(rec, idx + 1) + "|ocr|" + Date.now();
+    parsed.push(rec);
+  });
+  const { added, skippedLocked } = mergeIncomingRecords(parsed, false);
+  await persistState();
+  populateFilterOptions();
+  renderAll();
+  document.getElementById("ocrModal").close();
+  toast(`OCR added ${added} rows${skippedLocked ? ` (${skippedLocked} locked skipped)` : ""}.`);
+}
+
+// ===================== VERIFY LOCK & CLOUD SYNC =====================
+function openVerifyModal() {
+  document.getElementById("verifyDateInput").value = state.verified_until || "";
+  document.getElementById("verifyModal").showModal();
+}
+async function saveVerifyLock() {
+  state.verified_until = document.getElementById("verifyDateInput").value || "";
+  await persistState();
+  updateStatusBadges();
+  document.getElementById("verifyModal").close();
+  toast(state.verified_until ? `Locked dates <= ${state.verified_until}` : "Verification lock cleared.");
+}
+async function clearVerifyLock() {
+  state.verified_until = "";
+  await persistState();
+  updateStatusBadges();
+  document.getElementById("verifyModal").close();
+  toast("Verification lock cleared.");
+}
+
+function openCloudModal() {
+  document.getElementById("gasUrlInput").value = state.gasUrl || "";
+  document.getElementById("gasPinInput").value = state.pin || "";
+  document.getElementById("cloudModal").showModal();
+}
+async function saveCloudSettings() {
+  state.gasUrl = document.getElementById("gasUrlInput").value.trim();
+  state.pin = document.getElementById("gasPinInput").value.trim();
+  await persistState();
+  updateStatusBadges();
+  toast("Cloud settings saved.");
+}
+async function cloudPush() {
+  await saveCloudSettings();
+  if (!state.gasUrl || !state.pin) return alert("Enter Apps Script URL and 4-digit PIN.");
+  const payload = {
+    verified_until: state.verified_until,
+    capaMap: state.capaMap,
+    records: state.records,
+    updatedAt: new Date().toISOString()
+  };
+  const resp = await fetch(state.gasUrl, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ pin: state.pin, action: "save", payload })
+  });
+  const res = await resp.json();
+  if (!res.ok) return alert("Cloud push error: " + (res.error || "Unknown"));
+  document.getElementById("cloudModal").close();
+  updateStatusBadges("Synced");
+  toast("Pushed dataset & CAPA logs to Google Drive!");
+}
+async function cloudPull() {
+  await saveCloudSettings();
+  if (!state.gasUrl || !state.pin) return alert("Enter Apps Script URL and 4-digit PIN.");
+  const resp = await fetch(`${state.gasUrl}?pin=${encodeURIComponent(state.pin)}&action=load&t=${Date.now()}`);
+  const res = await resp.json();
+  if (!res.ok) return alert("Cloud pull error: " + (res.error || "Invalid PIN"));
+  const p = res.payload || {};
+  if (p.verified_until && (!state.verified_until || p.verified_until > state.verified_until)) {
+    state.verified_until = p.verified_until;
+  }
+  if (p.capaMap) {
+    for (const [k, v] of Object.entries(p.capaMap)) {
+      if (!state.capaMap[k] || (v.updatedAt || "") > (state.capaMap[k].updatedAt || "")) {
+        state.capaMap[k] = v;
+      }
+    }
+  }
+  if (Array.isArray(p.records) && p.records.length) {
+    // Respect verified_until lock on local records
+    const seen = new Set(state.records.map(r => r.sig));
+    for (const r of p.records) {
+      if (!seen.has(r.sig)) { state.records.push(r); seen.add(r.sig); }
+    }
+    state.records.sort((a, b) => a.date.localeCompare(b.date) || Number(a.line) - Number(b.line));
+  }
+  await persistState();
+  populateFilterOptions();
+  renderAll();
+  updateStatusBadges("Synced");
+  document.getElementById("cloudModal").close();
+  toast("Pulled & merged cloud state!");
+}
+
+// ===================== PERSISTENCE & INIT =====================
+async function persistState() {
+  await dbSet("buds_state", {
+    records: state.records,
+    capaMap: state.capaMap,
+    verified_until: state.verified_until,
+    gasUrl: state.gasUrl,
+    pin: state.pin,
+    lastFeedAt: state.lastFeedAt
+  });
+}
+
+function updateStatusBadges(cloudStatus) {
+  const lb = document.getElementById("lockBadge");
+  if (state.verified_until) {
+    lb.className = "badge ok";
+    lb.textContent = `🔒 Verified Up To: ${state.verified_until}`;
+  } else {
+    lb.className = "badge warn";
+    lb.textContent = "🔓 Unlocked (No Verified Date)";
+  }
+  const fb = document.getElementById("feedBadge");
+  fb.textContent = state.lastFeedAt ? `Feed: ${state.lastFeedAt.slice(0, 16).replace("T", " ")}` : `Records: ${state.records.length}`;
+  const cb = document.getElementById("cloudBadge");
+  if (cloudStatus) { cb.className = "badge ok"; cb.textContent = `Cloud: ${cloudStatus}`; }
+  else if (state.gasUrl) { cb.className = "badge ok"; cb.textContent = "Cloud: Configured"; }
+  else { cb.className = "badge"; cb.textContent = "Cloud: Local only"; }
+}
+
+function populateFilterOptions() {
+  const lines = [...new Set(state.records.map(r => r.line))].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+  const models = [...new Set(state.records.map(r => r.model))].sort();
+  const fLine = document.getElementById("fLine"), fModel = document.getElementById("fModel");
+  const prevL = fLine.value, prevM = fModel.value;
+  fLine.innerHTML = `<option value="">All Lines</option>` + lines.map(l => `<option value="${l}">Line ${l}</option>`).join("");
+  fModel.innerHTML = `<option value="">All Models</option>` + models.map(m => `<option value="${m}">${m}</option>`).join("");
+  fLine.value = prevL; fModel.value = prevM;
+}
+
+function resetFilters() {
+  ["fFrom","fTo","fLine","fModel","fSearch"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("fWip").value = "all";
+  renderAll();
+}
+
+async function clearAllData() {
+  if (!confirm("Clear all locally stored Buds records? (Cloud data & verified lock remain safe if synced)")) return;
+  state.records = [];
+  await persistState();
+  populateFilterOptions();
+  renderAll();
+  toast("Local records cleared.");
+}
+
+document.getElementById("tabBar").addEventListener("click", e => {
+  const btn = e.target.closest(".tab-btn");
+  if (!btn) return;
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  state.activeTab = btn.dataset.tab;
+  renderAll();
+});
+
+(async function init() {
+  const saved = await dbGet("buds_state");
+  if (saved) Object.assign(state, saved);
+  updateStatusBadges();
+  populateFilterOptions();
+  renderAll();
+  loadAutoFeed(false);
+})();
+</script>
+</body>
+</html>
