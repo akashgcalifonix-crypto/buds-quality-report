@@ -31,10 +31,10 @@ jobs:
       - name: Fetch and parse Buds email attachments
         env:
           IMAP_HOST: ${{ secrets.IMAP_HOST }}
-          EMAIL_USER: ${{ secrets.IMAP_USER }}
-          EMAIL_PASS: ${{ secrets.IMAP_PASS }}
-          SUBJECT_FILTER: ${{ secrets.MAIL_SUBJECT_FILTER }}
-          SENDER_FILTER: ${{ secrets.MAIL_SENDER_FILTER }}
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+          BUDS_SUBJECT_FILTER: ${{ secrets.BUDS_SUBJECT_FILTER }}
+          BUDS_SENDER_FILTER: ${{ secrets.BUDS_SENDER_FILTER }}
         run: python scripts/fetch_email_buds.py
 
       - name: Commit & push updated buds_feed.json
