@@ -105,7 +105,10 @@
       background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 13px 15px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
       border-top: 4px solid var(--kpi-c, #2563eb);
+      transition: 0.15s;
     }
+    .kpi.clickable { cursor: pointer; }
+    .kpi.clickable:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(37, 99, 235, 0.14); border-color: #93c5fd; }
     .kpi .k-label { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; }
     .kpi .k-val { font-size: 1.5rem; font-weight: 800; margin-top: 4px; color: #0f172a; }
     .kpi .k-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; font-weight: 600; }
@@ -141,6 +144,23 @@
     .cell-ok { background: #dcfce7 !important; color: #15803d !important; font-weight: 600; }
     .row-total td { background: #e0f2fe !important; color: #0c4a6e; font-weight: 700; border-top: 2px solid #7dd3fc; }
 
+    /* Hyperlink-style drilldown buttons/cells */
+    .drill-link {
+      color: #1d4ed8; font-weight: 700; text-decoration: underline;
+      text-decoration-style: dotted; text-underline-offset: 3px;
+      cursor: pointer; background: none; border: none; padding: 0; box-shadow: none; font-size: inherit;
+    }
+    .drill-link:hover { color: #7c3aed; text-decoration-style: solid; transform: none; }
+    td.drill-cell { cursor: pointer; }
+    td.drill-cell:hover { background: #dbeafe !important; color: #1e3a8a; text-decoration: underline; }
+
+    .cat-pill {
+      display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; cursor: pointer;
+    }
+    .cat-Process { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+    .cat-RMD { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+    .cat-SMT { background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+
     .model-block {
       border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; overflow: hidden; background: #fff;
     }
@@ -160,10 +180,12 @@
       border-radius: 16px; padding: 20px; max-width: 720px; width: 94vw;
       box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
     }
-    dialog::backdrop { background: rgba(15, 23, 42, 0.5); backdrop-filter: blur(2px); }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    dialog.wide { max-width: 1120px; width: 96vw; max-height: 92vh; overflow-y: auto; }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(2px); }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
     .modal-head h3 { margin: 0; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
     .toast {
       position: fixed; bottom: 18px; right: 18px; z-index: 99;
       background: #0f172a; color: #ffffff;
@@ -178,6 +200,16 @@
     .steps-box {
       background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px;
       font-size: 0.8rem; color: #334155; margin-bottom: 12px;
+    }
+    .pill-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pill-btn {
+      padding: 5px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+      background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155;
+    }
+    .pill-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .review-form-box {
+      background: linear-gradient(135deg, #f8fafc, #eff6ff);
+      border: 1px solid #bfdbfe; border-radius: 12px; padding: 14px; margin-top: 14px;
     }
     @media (max-width: 680px) {
       .charts-grid { grid-template-columns: 1fr; }
@@ -259,6 +291,120 @@
   <div id="kpiRow" class="kpi-grid"></div>
   <div id="tabContent"></div>
 </div>
+
+<!-- Systematic Review & Drill-Down Modal -->
+<dialog id="reviewModal" class="wide">
+  <div class="modal-head">
+    <div>
+      <h3 id="revModalTitle">🔍 Systematic Quality Review</h3>
+      <div id="revModalSub" style="font-size:0.8rem;color:var(--muted);margin-top:2px;"></div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button onclick="applyDrillToMainFilters()" title="Filter main dashboard to this selection">📌 Apply to Main Filter</button>
+      <button onclick="jumpToLineSheetFromModal()" id="btnJumpLine">📄 Open Line Sheet</button>
+      <button onclick="document.getElementById('reviewModal').close()">✕ Close</button>
+    </div>
+  </div>
+
+  <div class="filters" style="margin-bottom:12px;background:#f8fafc;">
+    <div class="field">
+      <label>Line</label>
+      <select id="dLine" onchange="renderDrillModal()"></select>
+    </div>
+    <div class="field">
+      <label>Date</label>
+      <select id="dDate" onchange="renderDrillModal()"></select>
+    </div>
+    <div class="field">
+      <label>Model</label>
+      <select id="dModel" onchange="renderDrillModal()"></select>
+    </div>
+    <div class="field">
+      <label>Defect</label>
+      <select id="dDefect" onchange="renderDrillModal()"></select>
+    </div>
+    <div class="field" style="flex:1;min-width:240px;">
+      <label>Category Filter</label>
+      <div class="pill-group" id="dCatPills">
+        <button class="pill-btn active" data-cat="">All</button>
+        <button class="pill-btn" data-cat="Process">Process</button>
+        <button class="pill-btn" data-cat="RMD">RMD</button>
+        <button class="pill-btn" data-cat="SMT">SMT</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="drillKpis" class="kpi-grid" style="margin-bottom:12px;"></div>
+
+  <div class="card" style="margin-bottom:12px;padding:10px 12px;">
+    <h3 style="margin-bottom:8px;">Defect & Root Cause Breakdown <span id="drillRowCount" style="font-size:0.78rem;color:var(--muted);"></span></h3>
+    <div class="table-wrap" style="max-height:240px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th><th>Line</th><th>Model</th><th>Stage</th><th>Category</th>
+            <th>Defect</th><th>Cause / Issue</th><th class="num">Qty</th><th class="num">Pend</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="drillTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="review-form-box">
+    <h3 style="margin:0 0 10px;font-size:0.95rem;color:#1e3a8a;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+      <span>📝 Systematic Review Form (4M + CAPA)</span>
+      <span id="revKeyBadge" class="badge ok" style="font-size:0.72rem;"></span>
+    </h3>
+    <div class="grid-3" style="margin-bottom:10px;">
+      <div class="field">
+        <label>4M Root Cause Factor</label>
+        <select id="rf4M">
+          <option value="Method / SOP">Method / SOP</option>
+          <option value="Machine / Parameter">Machine / Parameter</option>
+          <option value="Material / Component">Material / Component</option>
+          <option value="Man / Operator">Man / Operator</option>
+          <option value="Multiple (4M)">Multiple (4M)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Action Owner</label>
+        <input type="text" id="rfOwner" placeholder="e.g. Line Leader / PE / SMT Eng" />
+      </div>
+      <div class="field">
+        <label>Target Date</label>
+        <input type="date" id="rfTarget" />
+      </div>
+      <div class="field">
+        <label>Review Status</label>
+        <select id="rfStatus">
+          <option value="Open">Open</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Monitored">Monitored</option>
+          <option value="Action Required">Action Required</option>
+          <option value="Verified / Closed">Verified / Closed</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-bottom:10px;">
+      <div class="field">
+        <label>Root Cause Analysis (Observed Issue)</label>
+        <textarea id="rfCause" rows="3" placeholder="Root cause details..."></textarea>
+      </div>
+      <div class="field">
+        <label>Immediate Containment Action</label>
+        <textarea id="rfContainment" rows="3" placeholder="100% inspection, sorting, line stop, fixture check..."></textarea>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:10px;">
+      <label>Corrective & Preventive Action (CAPA)</label>
+      <textarea id="rfCapa" rows="2" placeholder="Permanent fix & SOP / poka-yoke update..."></textarea>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+      <button onclick="saveSystematicReview()" class="success">💾 Save Systematic Review</button>
+    </div>
+  </div>
+</dialog>
 
 <!-- Instant Mail Sync Setup Modal -->
 <dialog id="mailSyncModal">
@@ -361,6 +507,7 @@ const WORKFLOW_FILE = "fetch_buds_mail.yml";
 const state = {
   records: [],
   capaMap: {},
+  reviewMap: {},
   verified_until: "",
   gasUrl: "",
   pin: "",
@@ -369,7 +516,8 @@ const state = {
   activeTab: "dashboard",
   selectedLineTab: "",
   lastFeedAt: "",
-  charts: {}
+  charts: {},
+  drill: { line: "", date: "", model: "", defect: "", category: "" }
 };
 
 // ===================== DEFECT & CAUSE AUTO-CORRECTION =====================
@@ -985,15 +1133,216 @@ function calcKpis(obj) {
 
 function getReviewMeta(ld) {
   const k = calcKpis(ld);
-  if (ld.def === 0) return { causes: "Zero Defects Recorded", capa: "Process stable. Standard 5S & SOP maintenance.", status: "Normal", cls: "cell-ok" };
-  const causes = ld.items.map(r => `[${r.category.toUpperCase()}] ${r.defect} (Cause: ${r.issue || "N/A"}) - Qty: ${r.inQty}`).join(";\n");
+  const revKey = `${ld.line}|${ld.date}|ALL|ALL|ALL`;
+  const savedRev = state.reviewMap[revKey];
+  if (ld.def === 0) return { causes: "Zero Defects Recorded", capa: savedRev?.capa || "Process stable. Standard 5S & SOP maintenance.", status: savedRev?.status || "Normal", cls: "cell-ok" };
+  const causes = savedRev?.cause || ld.items.map(r => `[${r.category.toUpperCase()}] ${r.defect} (Cause: ${r.issue || "N/A"}) - Qty: ${r.inQty}`).join(";\n");
   if (ld.prod > 0 && k.fpy < 0.97) {
-    return { causes, capa: "CRITICAL (Yield < 97%): Immediate 4M root cause analysis required. Audit solder paste/feeder/parameters.", status: "Action Required", cls: "cell-crit" };
+    return { causes, capa: savedRev?.capa || "CRITICAL (Yield < 97%): Immediate 4M root cause analysis required. Audit solder paste/feeder/parameters.", status: savedRev?.status || "Action Required", cls: "cell-crit" };
   }
-  return { causes, capa: "Monitor defect trends. Preventive maintenance & operator verification.", status: "Monitored", cls: "" };
+  return { causes, capa: savedRev?.capa || "Monitor defect trends. Preventive maintenance & operator verification.", status: savedRev?.status || "Monitored", cls: "" };
 }
 
-// ===================== WEB RENDERING (LIGHT & COLOURFUL) =====================
+// ===================== SYSTEMATIC REVIEW DRILL-DOWN MODAL =====================
+function openDrillModal(opts = {}) {
+  const baseRows = getFilteredRecords();
+  if (!baseRows.length) return;
+
+  const lines = [...new Set(baseRows.map(r => r.line))].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+  const dates = [...new Set(baseRows.map(r => r.date))].sort();
+  const models = [...new Set(baseRows.map(r => r.model))].sort();
+  const defects = [...new Set(baseRows.filter(isDefectRow).map(r => r.defect))].sort();
+
+  document.getElementById("dLine").innerHTML = `<option value="">All Lines</option>` + lines.map(l => `<option value="${escHtml(l)}">Line ${escHtml(l)}</option>`).join("");
+  document.getElementById("dDate").innerHTML = `<option value="">All Dates (Current Filter)</option>` + dates.map(d => `<option value="${d}">${fmtShortDate(d)} (${d})</option>`).join("");
+  document.getElementById("dModel").innerHTML = `<option value="">All Models</option>` + models.map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join("");
+  document.getElementById("dDefect").innerHTML = `<option value="">All Defects</option>` + defects.map(d => `<option value="${escHtml(d)}">${escHtml(d)}</option>`).join("");
+
+  document.getElementById("dLine").value = opts.line || "";
+  document.getElementById("dDate").value = opts.date || "";
+  document.getElementById("dModel").value = opts.model || "";
+  document.getElementById("dDefect").value = opts.defect || "";
+  state.drill.category = opts.category || "";
+
+  document.querySelectorAll("#dCatPills .pill-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.cat === state.drill.category);
+  });
+
+  renderDrillModal();
+  document.getElementById("reviewModal").showModal();
+}
+
+document.getElementById("dCatPills").addEventListener("click", e => {
+  const btn = e.target.closest(".pill-btn");
+  if (!btn) return;
+  state.drill.category = btn.dataset.cat || "";
+  document.querySelectorAll("#dCatPills .pill-btn").forEach(b => b.classList.toggle("active", b === btn));
+  renderDrillModal();
+});
+
+function getCurrentReviewKey() {
+  const l = document.getElementById("dLine").value || "ALL";
+  const d = document.getElementById("dDate").value || "ALL";
+  const c = state.drill.category || "ALL";
+  const m = document.getElementById("dModel").value || "ALL";
+  const def = document.getElementById("dDefect").value || "ALL";
+  return `${l}|${d}|${c}|${m}|${def}`;
+}
+
+function renderDrillModal() {
+  const line = document.getElementById("dLine").value;
+  const date = document.getElementById("dDate").value;
+  const model = document.getElementById("dModel").value;
+  const defect = document.getElementById("dDefect").value;
+  const cat = state.drill.category;
+
+  const baseRows = getFilteredRecords().filter(r => {
+    if (line && r.line !== line) return false;
+    if (date && r.date !== date) return false;
+    if (model && r.model !== model) return false;
+    return true;
+  });
+
+  // Production input comes from matching line/date/model rows (regardless of category/defect filter)
+  const prodQty = baseRows.reduce((s, r) => s + r.inputQty, 0);
+  const defRows = baseRows.filter(r => {
+    if (!isDefectRow(r)) return false;
+    if (cat && r.category !== cat) return false;
+    if (defect && r.defect !== defect) return false;
+    return true;
+  }).sort((a, b) => b.inQty - a.inQty || b.date.localeCompare(a.date));
+
+  let proc = 0, rmd = 0, smt = 0, defSum = 0;
+  defRows.forEach(r => {
+    defSum += r.inQty;
+    if (r.category === "Process") proc += r.inQty;
+    else if (r.category === "RMD") rmd += r.inQty;
+    else if (r.category === "SMT") smt += r.inQty;
+  });
+  const rej = prodQty > 0 ? defSum / prodQty : 0;
+  const fpy = prodQty > 0 ? 1 - rej : 0;
+
+  const parts = [];
+  if (line) parts.push(`Line ${line}`);
+  if (date) parts.push(fmtShortDate(date));
+  if (cat) parts.push(cat);
+  if (model) parts.push(model);
+  if (defect) parts.push(defect);
+  document.getElementById("revModalTitle").textContent = parts.length ? `🔍 Systematic Review: ${parts.join(" · ")}` : "🔍 Systematic Quality Review (All Filtered Data)";
+  document.getElementById("revModalSub").textContent = `Showing ${defRows.length} defect records · Click any Category pill or dropdown above to refine.`;
+  document.getElementById("btnJumpLine").style.display = line ? "inline-flex" : "none";
+
+  document.getElementById("drillKpis").innerHTML = `
+    <div class="kpi" style="--kpi-c:#0284c7"><div class="k-label">Production Qty</div><div class="k-val">${fmtInt(prodQty)}</div></div>
+    <div class="kpi" style="--kpi-c:#e11d48"><div class="k-label">Selected Defects</div><div class="k-val" style="color:#be123c">${fmtInt(defSum)}</div></div>
+    <div class="kpi" style="--kpi-c:${fpy < 0.97 && prodQty > 0 ? '#d97706' : '#16a34a'}"><div class="k-label">FPY / Rej %</div><div class="k-val">${fmtPct(fpy)}</div><div class="k-sub">Rej: ${fmtPct(rej)}</div></div>
+    <div class="kpi" style="--kpi-c:#4f46e5"><div class="k-label">Process</div><div class="k-val">${fmtInt(proc)}</div></div>
+    <div class="kpi" style="--kpi-c:#ea580c"><div class="k-label">RMD</div><div class="k-val">${fmtInt(rmd)}</div></div>
+    <div class="kpi" style="--kpi-c:#9333ea"><div class="k-label">SMT</div><div class="k-val">${fmtInt(smt)}</div></div>
+  `;
+
+  document.getElementById("drillRowCount").textContent = `(${defRows.length} entries)`;
+  document.getElementById("drillTableBody").innerHTML = defRows.length
+    ? defRows.slice(0, 400).map(r => `<tr>
+        <td>${fmtShortDate(r.date)}</td>
+        <td><button class="drill-link" onclick="setDrillField('dLine','${escHtml(r.line)}')">${escHtml(r.line)}</button></td>
+        <td><button class="drill-link" onclick="setDrillField('dModel','${escHtml(r.model)}')">${escHtml(r.model)}</button></td>
+        <td><strong>${escHtml(r.stage)}</strong></td>
+        <td><span class="cat-pill cat-${escHtml(r.category)}" onclick="setDrillCat('${escHtml(r.category)}')">${escHtml(r.category)}</span></td>
+        <td><button class="drill-link" onclick="setDrillField('dDefect','${escHtml(r.defect)}')">${escHtml(r.defect)}</button></td>
+        <td>${escHtml(r.issue)}</td>
+        <td class="num"><strong>${r.inQty}</strong></td>
+        <td class="num">${r.pendingQty}</td>
+        <td>${escHtml(r.action)}</td>
+      </tr>`).join("")
+    : `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">No defects recorded for this exact combination.</td></tr>`;
+
+  // Populate Systematic Review Form
+  const revKey = getCurrentReviewKey();
+  document.getElementById("revKeyBadge").textContent = `Key: ${revKey}`;
+  const saved = state.reviewMap[revKey] || {};
+  const capaFallback = (line && cat && defect && state.capaMap[`${line}|${cat}|${defect}`]) ? state.capaMap[`${line}|${cat}|${defect}`] : {};
+  const topIssues = [...new Set(defRows.map(r => `${r.defect}: ${r.issue}`).filter(Boolean))].slice(0, 8).join("; ");
+
+  document.getElementById("rf4M").value = saved.factor4M || "Method / SOP";
+  document.getElementById("rfOwner").value = saved.owner || capaFallback.owner || "";
+  document.getElementById("rfTarget").value = saved.targetDate || (capaFallback.targetDate && /^\d{4}-\d{2}-\d{2}$/.test(capaFallback.targetDate) ? capaFallback.targetDate : "");
+  document.getElementById("rfStatus").value = saved.status || capaFallback.status || (prodQty > 0 && fpy < 0.97 ? "Action Required" : "Open");
+  document.getElementById("rfCause").value = saved.cause || topIssues || "";
+  document.getElementById("rfContainment").value = saved.containment || "";
+  document.getElementById("rfCapa").value = saved.capa || capaFallback.action || "";
+}
+
+function setDrillField(id, val) {
+  document.getElementById(id).value = val;
+  renderDrillModal();
+}
+function setDrillCat(cat) {
+  state.drill.category = cat;
+  document.querySelectorAll("#dCatPills .pill-btn").forEach(b => b.classList.toggle("active", b.dataset.cat === cat));
+  renderDrillModal();
+}
+
+async function saveSystematicReview() {
+  const revKey = getCurrentReviewKey();
+  const entry = {
+    key: revKey,
+    line: document.getElementById("dLine").value || "ALL",
+    date: document.getElementById("dDate").value || "ALL",
+    category: state.drill.category || "ALL",
+    model: document.getElementById("dModel").value || "ALL",
+    defect: document.getElementById("dDefect").value || "ALL",
+    factor4M: document.getElementById("rf4M").value,
+    owner: document.getElementById("rfOwner").value.trim(),
+    targetDate: document.getElementById("rfTarget").value,
+    status: document.getElementById("rfStatus").value,
+    cause: document.getElementById("rfCause").value.trim(),
+    containment: document.getElementById("rfContainment").value.trim(),
+    capa: document.getElementById("rfCapa").value.trim(),
+    updatedAt: new Date().toISOString()
+  };
+  state.reviewMap[revKey] = entry;
+
+  // Also sync into capaMap if specific line + category + defect selected
+  if (entry.line !== "ALL" && entry.category !== "ALL" && entry.defect !== "ALL") {
+    state.capaMap[`${entry.line}|${entry.category}|${entry.defect}`] = {
+      action: entry.capa || `[Enter Action Plan / CAPA for ${entry.defect}]`,
+      owner: entry.owner || "[Assign Owner]",
+      targetDate: entry.targetDate || "[Target Date]",
+      status: entry.status === "Verified / Closed" ? "Closed" : entry.status,
+      updatedAt: entry.updatedAt
+    };
+  }
+  await persistState();
+  renderAll();
+  toast("Systematic Review & CAPA saved!");
+}
+
+function applyDrillToMainFilters() {
+  const l = document.getElementById("dLine").value;
+  const d = document.getElementById("dDate").value;
+  const m = document.getElementById("dModel").value;
+  const def = document.getElementById("dDefect").value;
+  if (l) document.getElementById("fLine").value = l;
+  if (d) { document.getElementById("fFrom").value = d; document.getElementById("fTo").value = d; }
+  if (m) document.getElementById("fModel").value = m;
+  if (def) document.getElementById("fSearch").value = def;
+  document.getElementById("reviewModal").close();
+  renderAll();
+  toast("Main dashboard filtered to selection.");
+}
+
+function jumpToLineSheetFromModal() {
+  const l = document.getElementById("dLine").value;
+  if (!l) return;
+  state.selectedLineTab = l;
+  state.activeTab = "lineSheets";
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === "lineSheets"));
+  document.getElementById("reviewModal").close();
+  renderAll();
+}
+
+// ===================== WEB RENDERING (LIGHT & COLOURFUL + CLICKABLE) =====================
 function renderAll() {
   const rows = getFilteredRecords();
   const A = buildAnalytics(rows);
@@ -1025,11 +1374,11 @@ function renderKpiCards(A) {
   const fpyColor = A.totals.prod > 0 && k.fpy < 0.97 ? "#d97706" : "#16a34a";
   document.getElementById("kpiRow").innerHTML = `
     <div class="kpi" style="--kpi-c:#0284c7"><div class="k-label">Production Qty</div><div class="k-val">${fmtInt(A.totals.prod)}</div><div class="k-sub">${A.dates.length} Days · ${A.lines.length} Lines</div></div>
-    <div class="kpi" style="--kpi-c:#e11d48"><div class="k-label">Total Defects</div><div class="k-val" style="color:#be123c">${fmtInt(A.totals.def)}</div><div class="k-sub">Pending Repair: ${fmtInt(A.totals.pending)}</div></div>
+    <div class="kpi clickable" onclick="openDrillModal({})" style="--kpi-c:#e11d48" title="Click to open Systematic Review"><div class="k-label">Total Defects 🔗</div><div class="k-val" style="color:#be123c">${fmtInt(A.totals.def)}</div><div class="k-sub">Pending Repair: ${fmtInt(A.totals.pending)}</div></div>
     <div class="kpi" style="--kpi-c:${fpyColor}"><div class="k-label">Overall FPY</div><div class="k-val" style="color:${fpyColor}">${fmtPct(k.fpy)}</div><div class="k-sub">Total Rej: ${fmtPct(k.rejRate)}</div></div>
-    <div class="kpi" style="--kpi-c:#4f46e5"><div class="k-label">Process Defects</div><div class="k-val" style="color:#4338ca">${fmtInt(A.totals.proc)}</div><div class="k-sub">${fmtPct(k.procRate)}</div></div>
-    <div class="kpi" style="--kpi-c:#ea580c"><div class="k-label">RMD Defects</div><div class="k-val" style="color:#c2410c">${fmtInt(A.totals.rmd)}</div><div class="k-sub">${fmtPct(k.rmdRate)}</div></div>
-    <div class="kpi" style="--kpi-c:#9333ea"><div class="k-label">SMT Defects</div><div class="k-val" style="color:#7e22ce">${fmtInt(A.totals.smt)}</div><div class="k-sub">${fmtPct(k.smtRate)}</div></div>
+    <div class="kpi clickable" onclick="openDrillModal({category:'Process'})" style="--kpi-c:#4f46e5" title="Click to review Process defects"><div class="k-label">Process Defects 🔗</div><div class="k-val" style="color:#4338ca">${fmtInt(A.totals.proc)}</div><div class="k-sub">${fmtPct(k.procRate)}</div></div>
+    <div class="kpi clickable" onclick="openDrillModal({category:'RMD'})" style="--kpi-c:#ea580c" title="Click to review RMD defects"><div class="k-label">RMD Defects 🔗</div><div class="k-val" style="color:#c2410c">${fmtInt(A.totals.rmd)}</div><div class="k-sub">${fmtPct(k.rmdRate)}</div></div>
+    <div class="kpi clickable" onclick="openDrillModal({category:'SMT'})" style="--kpi-c:#9333ea" title="Click to review SMT defects"><div class="k-label">SMT Defects 🔗</div><div class="k-val" style="color:#7e22ce">${fmtInt(A.totals.smt)}</div><div class="k-sub">${fmtPct(k.smtRate)}</div></div>
   `;
 }
 
@@ -1110,13 +1459,22 @@ function buildChartConfigs(A) {
 function renderDashboard(root, A) {
   root.innerHTML = `
     <div class="charts-grid">
-      <div class="card"><h3>Line-Wise FPY % vs 97% Target</h3><div class="chart-box"><canvas id="cLineFpy"></canvas></div></div>
-      <div class="card"><h3>Daily Rejection % & Defect Trend</h3><div class="chart-box"><canvas id="cDailyTrend"></canvas></div></div>
-      <div class="card"><h3>Category Breakdown by Line (Process / RMD / SMT)</h3><div class="chart-box"><canvas id="cCatStack"></canvas></div></div>
-      <div class="card"><h3>Top 10 Defects Pareto</h3><div class="chart-box"><canvas id="cPareto"></canvas></div></div>
+      <div class="card"><h3>Line-Wise FPY % vs 97% Target <span style="font-size:0.75rem;color:var(--muted);">(Click any bar to review)</span></h3><div class="chart-box"><canvas id="cLineFpy"></canvas></div></div>
+      <div class="card"><h3>Daily Rejection % & Defect Trend <span style="font-size:0.75rem;color:var(--muted);">(Click any point to review)</span></h3><div class="chart-box"><canvas id="cDailyTrend"></canvas></div></div>
+      <div class="card"><h3>Category Breakdown by Line <span style="font-size:0.75rem;color:var(--muted);">(Click Process/RMD/SMT bar)</span></h3><div class="chart-box"><canvas id="cCatStack"></canvas></div></div>
+      <div class="card"><h3>Top 10 Defects Pareto <span style="font-size:0.75rem;color:var(--muted);">(Click defect bar to review)</span></h3><div class="chart-box"><canvas id="cPareto"></canvas></div></div>
     </div>
   `;
   const cfgs = buildChartConfigs(A);
+  const top10 = A.allDefectNames.slice(0, 10);
+
+  cfgs.fpy.options.onClick = (_, els) => { if (els.length) openDrillModal({ line: A.lines[els[0].index] }); };
+  cfgs.trend.options.onClick = (_, els) => { if (els.length) openDrillModal({ date: A.dates[els[0].index] }); };
+  cfgs.cat.options.onClick = (_, els) => {
+    if (els.length) openDrillModal({ line: A.lines[els[0].index], category: ["Process","RMD","SMT"][els[0].datasetIndex] });
+  };
+  cfgs.pareto.options.onClick = (_, els) => { if (els.length) openDrillModal({ defect: top10[els[0].index] }); };
+
   state.charts.cLineFpy = new Chart(document.getElementById("cLineFpy"), cfgs.fpy);
   state.charts.cDailyTrend = new Chart(document.getElementById("cDailyTrend"), cfgs.trend);
   state.charts.cCatStack = new Chart(document.getElementById("cCatStack"), cfgs.cat);
@@ -1126,19 +1484,25 @@ function renderDashboard(root, A) {
 function renderLineSummary(root, A) {
   const cols = A.lines;
   const rowsSpec = [
-    ["Production Qty", o => fmtInt(o.prod), ""], ["Process Defect Qty", o => fmtInt(o.proc), ""],
-    ["RMD Defect Qty", o => fmtInt(o.rmd), ""], ["SMT Defect Qty", o => fmtInt(o.smt), ""],
-    ["Total Defects Qty", o => fmtInt(o.def), "row-total"], ["Process Rej. Rate%", o => fmtPct(calcKpis(o).procRate), ""],
-    ["RMD Rej. Rate%", o => fmtPct(calcKpis(o).rmdRate), ""], ["SMT Rej. Rate%", o => fmtPct(calcKpis(o).smtRate), ""],
-    ["Total Rejection Rate%", o => fmtPct(calcKpis(o).rejRate), ""], ["FPY", o => fmtPct(calcKpis(o).fpy), "fpy"]
+    ["Production Qty", o => fmtInt(o.prod), "", ""],
+    ["Process Defect Qty", o => fmtInt(o.proc), "", "Process"],
+    ["RMD Defect Qty", o => fmtInt(o.rmd), "", "RMD"],
+    ["SMT Defect Qty", o => fmtInt(o.smt), "", "SMT"],
+    ["Total Defects Qty", o => fmtInt(o.def), "row-total", "ALL"],
+    ["Process Rej. Rate%", o => fmtPct(calcKpis(o).procRate), "", "Process"],
+    ["RMD Rej. Rate%", o => fmtPct(calcKpis(o).rmdRate), "", "RMD"],
+    ["SMT Rej. Rate%", o => fmtPct(calcKpis(o).smtRate), "", "SMT"],
+    ["Total Rejection Rate%", o => fmtPct(calcKpis(o).rejRate), "", "ALL"],
+    ["FPY", o => fmtPct(calcKpis(o).fpy), "fpy", ""]
   ];
-  let html = `<div class="card"><h3>Overall Line Summary</h3><div class="table-wrap"><table><thead><tr><th>Category</th>${cols.map(l => `<th class="num">Line ${escHtml(l)}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
-  for (const [label, fn, flag] of rowsSpec) {
-    html += `<tr class="${flag === "row-total" ? "row-total" : ""}"><td><strong>${label}</strong></td>`;
+  let html = `<div class="card"><h3>Overall Line Summary <span style="font-size:0.76rem;color:var(--muted);">Click any Line or Category cell to open Systematic Review</span></h3><div class="table-wrap"><table><thead><tr><th>Category</th>${cols.map(l => `<th class="num"><button class="drill-link" onclick="openDrillModal({line:'${escHtml(l)}'})">Line ${escHtml(l)}</button></th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
+  for (const [label, fn, flag, catClick] of rowsSpec) {
+    html += `<tr class="${flag === "row-total" ? "row-total" : ""}"><td><strong>${catClick && catClick !== "ALL" ? `<button class="drill-link" onclick="openDrillModal({category:'${catClick}'})">${label}</button>` : label}</strong></td>`;
     for (const l of cols) {
       const o = A.byLine[l], fpy = calcKpis(o).fpy;
       const cls = flag === "fpy" && o.prod > 0 ? (fpy < 0.97 ? "cell-crit" : "cell-ok") : "";
-      html += `<td class="num ${cls}">${fn(o)}</td>`;
+      const clickAttr = catClick ? `class="num drill-cell ${cls}" onclick="openDrillModal({line:'${escHtml(l)}',category:'${catClick==="ALL"?"":catClick}'})"` : `class="num ${cls}"`;
+      html += `<td ${clickAttr}>${fn(o)}</td>`;
     }
     html += `<td class="num"><strong>${fn(A.totals)}</strong></td></tr>`;
   }
@@ -1147,14 +1511,20 @@ function renderLineSummary(root, A) {
 }
 
 function renderModelSummary(root, A) {
-  let html = `<div class="card"><h3>Overall Model Summary (${A.models.length} Models)</h3><div class="table-wrap"><table><thead><tr>
+  let html = `<div class="card"><h3>Overall Model Summary (${A.models.length} Models) <span style="font-size:0.76rem;color:var(--muted);">Click Model or Process/RMD/SMT cell to review</span></h3><div class="table-wrap"><table><thead><tr>
     <th>Model</th><th class="num">Prod Qty</th><th class="num">Process</th><th class="num">RMD</th><th class="num">SMT</th><th class="num">Total Def</th>
     <th class="num">Process %</th><th class="num">RMD %</th><th class="num">SMT %</th><th class="num">Total Rej %</th><th class="num">FPY %</th>
   </tr></thead><tbody>`;
   for (const m of A.models) {
     const o = A.byModel[m], k = calcKpis(o);
     const cls = o.prod === 0 ? "cell-warn" : (k.fpy < 0.97 ? "cell-crit" : "cell-ok");
-    html += `<tr><td><strong>${escHtml(m)}</strong></td><td class="num">${fmtInt(o.prod)}</td><td class="num">${fmtInt(o.proc)}</td><td class="num">${fmtInt(o.rmd)}</td><td class="num">${fmtInt(o.smt)}</td><td class="num"><strong>${fmtInt(o.def)}</strong></td>
+    html += `<tr>
+      <td><button class="drill-link" onclick="openDrillModal({model:'${escHtml(m)}'})">${escHtml(m)}</button></td>
+      <td class="num">${fmtInt(o.prod)}</td>
+      <td class="num drill-cell" onclick="openDrillModal({model:'${escHtml(m)}',category:'Process'})">${fmtInt(o.proc)}</td>
+      <td class="num drill-cell" onclick="openDrillModal({model:'${escHtml(m)}',category:'RMD'})">${fmtInt(o.rmd)}</td>
+      <td class="num drill-cell" onclick="openDrillModal({model:'${escHtml(m)}',category:'SMT'})">${fmtInt(o.smt)}</td>
+      <td class="num drill-cell" onclick="openDrillModal({model:'${escHtml(m)}'})"><strong>${fmtInt(o.def)}</strong></td>
       <td class="num">${fmtPct(k.procRate)}</td><td class="num">${fmtPct(k.rmdRate)}</td><td class="num">${fmtPct(k.smtRate)}</td><td class="num">${fmtPct(k.rejRate)}</td><td class="num ${cls}">${fmtPct(k.fpy)}</td></tr>`;
   }
   const tk = calcKpis(A.totals);
@@ -1164,18 +1534,18 @@ function renderModelSummary(root, A) {
 }
 
 function renderDefectMonitoring(root, A) {
-  let html = `<div class="card"><h3>Defect Monitoring (Line × Date Matrix)</h3><div class="table-wrap"><table><thead><tr><th>Line</th>${A.dates.map(d => `<th class="num">${fmtShortDate(d)}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
+  let html = `<div class="card"><h3>Defect Monitoring (Line × Date Matrix) <span style="font-size:0.76rem;color:var(--muted);">Click any Line, Date, or Cell to open Systematic Review</span></h3><div class="table-wrap"><table><thead><tr><th>Line</th>${A.dates.map(d => `<th class="num"><button class="drill-link" onclick="openDrillModal({date:'${d}'})">${fmtShortDate(d)}</button></th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
   for (const l of A.lines) {
-    html += `<tr><td><strong>Line ${escHtml(l)}</strong></td>`;
+    html += `<tr><td><button class="drill-link" onclick="openDrillModal({line:'${escHtml(l)}'})">Line ${escHtml(l)}</button></td>`;
     for (const d of A.dates) {
       const ld = A.byLineDate[`${l}|${d}`];
       const def = ld ? ld.def : 0;
       const cls = ld && ld.prod > 0 && calcKpis(ld).fpy < 0.97 ? "cell-crit" : "";
-      html += `<td class="num ${cls}">${fmtInt(def)}</td>`;
+      html += `<td class="num drill-cell ${cls}" onclick="openDrillModal({line:'${escHtml(l)}',date:'${d}'})">${fmtInt(def)}</td>`;
     }
-    html += `<td class="num"><strong>${fmtInt(A.byLine[l].def)}</strong></td></tr>`;
+    html += `<td class="num drill-cell" onclick="openDrillModal({line:'${escHtml(l)}'})"><strong>${fmtInt(A.byLine[l].def)}</strong></td></tr>`;
   }
-  html += `<tr class="row-total"><td>Total Defects</td>${A.dates.map(d => `<td class="num">${fmtInt(A.byDate[d].def)}</td>`).join("")}<td class="num">${fmtInt(A.totals.def)}</td></tr>`;
+  html += `<tr class="row-total"><td>Total Defects</td>${A.dates.map(d => `<td class="num drill-cell" onclick="openDrillModal({date:'${d}'})">${fmtInt(A.byDate[d].def)}</td>`).join("")}<td class="num">${fmtInt(A.totals.def)}</td></tr>`;
   html += `<tr class="row-total"><td>Total Prod</td>${A.dates.map(d => `<td class="num">${fmtInt(A.byDate[d].prod)}</td>`).join("")}<td class="num">${fmtInt(A.totals.prod)}</td></tr>`;
   html += `<tr class="row-total"><td>Def Percentage</td>${A.dates.map(d => `<td class="num">${fmtPct(calcKpis(A.byDate[d]).rejRate)}</td>`).join("")}<td class="num">${fmtPct(calcKpis(A.totals).rejRate)}</td></tr>`;
   html += `<tr class="row-total"><td>Line FPY</td>${A.dates.map(d => `<td class="num">${fmtPct(calcKpis(A.byDate[d]).fpy)}</td>`).join("")}<td class="num">${fmtPct(calcKpis(A.totals).fpy)}</td></tr>`;
@@ -1206,7 +1576,8 @@ function renderStageWise(root, A) {
       <div>${items.length ? `<table><thead><tr><th>Stage</th><th>Defect Name</th><th class="num">Total Defect Qty</th><th class="num">Total Defect Rate</th><th>Analysis</th></tr></thead><tbody>
         ${stages.flatMap(st => items.filter(x => x.stage === st).map((x, idx, arr) => `<tr>
           ${idx === 0 ? `<td rowspan="${arr.length}"><strong>${escHtml(st || "-")}</strong></td>` : ""}
-          <td>${escHtml(x.defect)}</td><td class="num">${x.qty}</td>
+          <td><button class="drill-link" onclick="openDrillModal({model:'${escHtml(m)}',defect:'${escHtml(x.defect)}'})">${escHtml(x.defect)}</button></td>
+          <td class="num">${x.qty}</td>
           <td class="num">${mo.prod > 0 ? fmtPct(x.qty / mo.prod) : "0.00%"}</td><td>${escHtml(x.issue)}</td>
         </tr>`)).join("")}
       </tbody></table>` : `<div style="padding:10px 14px;color:var(--muted);font-size:0.82rem;">Zero defects recorded.</div>`}</div>
@@ -1218,30 +1589,42 @@ function renderStageWise(root, A) {
 
 function renderLineDateReview(root, A) {
   const ldList = Object.values(A.byLineDate).sort((a, b) => Number(a.line) - Number(b.line) || a.date.localeCompare(b.date));
-  let html = `<div class="card"><h3>Line & Date Defect Review & Improvement Report</h3><div class="table-wrap"><table><thead><tr>
+  let html = `<div class="card"><h3>Line & Date Defect Review & Improvement Report <span style="font-size:0.76rem;color:var(--muted);">Click Line, Date, or Review Form button to edit</span></h3><div class="table-wrap"><table><thead><tr>
     <th>Line</th><th>Date</th><th class="num">Input</th><th class="num">Process</th><th class="num">RMD</th><th class="num">SMT</th><th class="num">Total Def</th>
-    <th class="num">Rej %</th><th class="num">FPY %</th><th>Defect Causes / Root Cause</th><th>CAPA Findings</th><th>Status</th>
+    <th class="num">Rej %</th><th class="num">FPY %</th><th>Defect Causes / Root Cause</th><th>CAPA Findings</th><th>Status</th><th>Review</th>
   </tr></thead><tbody>`;
   for (const ld of ldList) {
     const k = calcKpis(ld), rev = getReviewMeta(ld);
     html += `<tr>
-      <td><strong>${escHtml(ld.line)}</strong></td><td>${fmtShortDate(ld.date)}</td>
-      <td class="num">${fmtInt(ld.prod)}</td><td class="num">${ld.proc}</td><td class="num">${ld.rmd}</td><td class="num">${ld.smt}</td><td class="num"><strong>${ld.def}</strong></td>
+      <td><button class="drill-link" onclick="openDrillModal({line:'${escHtml(ld.line)}',date:'${ld.date}'})">Line ${escHtml(ld.line)}</button></td>
+      <td><button class="drill-link" onclick="openDrillModal({line:'${escHtml(ld.line)}',date:'${ld.date}'})">${fmtShortDate(ld.date)}</button></td>
+      <td class="num">${fmtInt(ld.prod)}</td>
+      <td class="num drill-cell" onclick="openDrillModal({line:'${escHtml(ld.line)}',date:'${ld.date}',category:'Process'})">${ld.proc}</td>
+      <td class="num drill-cell" onclick="openDrillModal({line:'${escHtml(ld.line)}',date:'${ld.date}',category:'RMD'})">${ld.rmd}</td>
+      <td class="num drill-cell" onclick="openDrillModal({line:'${escHtml(ld.line)}',date:'${ld.date}',category:'SMT'})">${ld.smt}</td>
+      <td class="num drill-cell" onclick="openDrillModal({line:'${escHtml(ld.line)}',date:'${ld.date}'})"><strong>${ld.def}</strong></td>
       <td class="num">${fmtPct(k.rejRate)}</td><td class="num ${rev.cls}">${fmtPct(k.fpy)}</td>
       <td style="max-width:340px;white-space:pre-line;font-size:0.74rem;">${escHtml(rev.causes)}</td>
       <td style="max-width:250px;font-size:0.75rem;">${escHtml(rev.capa)}</td>
       <td class="${rev.cls}">${escHtml(rev.status)}</td>
+      <td><button style="padding:4px 8px;font-size:0.75rem;" onclick="openDrillModal({line:'${escHtml(ld.line)}',date:'${ld.date}'})">📝 Review</button></td>
     </tr>`;
   }
   const tk = calcKpis(A.totals);
-  html += `<tr class="row-total"><td>Total</td><td>All Dates</td><td class="num">${fmtInt(A.totals.prod)}</td><td class="num">${fmtInt(A.totals.proc)}</td><td class="num">${fmtInt(A.totals.rmd)}</td><td class="num">${fmtInt(A.totals.smt)}</td><td class="num">${fmtInt(A.totals.def)}</td><td class="num">${fmtPct(tk.rejRate)}</td><td class="num">${fmtPct(tk.fpy)}</td><td colspan="3">Plant Quality & Yield Summary</td></tr>`;
+  html += `<tr class="row-total"><td>Total</td><td>All Dates</td><td class="num">${fmtInt(A.totals.prod)}</td><td class="num">${fmtInt(A.totals.proc)}</td><td class="num">${fmtInt(A.totals.rmd)}</td><td class="num">${fmtInt(A.totals.smt)}</td><td class="num">${fmtInt(A.totals.def)}</td><td class="num">${fmtPct(tk.rejRate)}</td><td class="num">${fmtPct(tk.fpy)}</td><td colspan="4">Plant Quality & Yield Summary</td></tr>`;
   html += `</tbody></table></div></div>`;
 
   html += `<div class="card"><h3>Detailed Defect Cause Review & Action Item Log (${A.detailedItems.length} rows)</h3><div class="table-wrap"><table><thead><tr>
     <th>Line</th><th>Date</th><th>Model</th><th>Stage</th><th>Category</th><th>Defect Name</th><th class="num">Process</th><th class="num">RMD</th><th class="num">SMT</th><th class="num">Total</th><th>Defect Cause</th><th>CAPA Action</th>
   </tr></thead><tbody>`;
   for (const r of A.detailedItems.slice(0, 600)) {
-    html += `<tr><td>${escHtml(r.line)}</td><td>${fmtShortDate(r.date)}</td><td>${escHtml(r.model)}</td><td>${escHtml(r.stage)}</td><td>${escHtml(r.category)}</td><td>${escHtml(r.defect)}</td>
+    html += `<tr>
+      <td><button class="drill-link" onclick="openDrillModal({line:'${escHtml(r.line)}',date:'${r.date}'})">${escHtml(r.line)}</button></td>
+      <td>${fmtShortDate(r.date)}</td>
+      <td><button class="drill-link" onclick="openDrillModal({model:'${escHtml(r.model)}',date:'${r.date}'})">${escHtml(r.model)}</button></td>
+      <td>${escHtml(r.stage)}</td>
+      <td><span class="cat-pill cat-${escHtml(r.category)}" onclick="openDrillModal({line:'${escHtml(r.line)}',date:'${r.date}',category:'${escHtml(r.category)}'})">${escHtml(r.category)}</span></td>
+      <td><button class="drill-link" onclick="openDrillModal({line:'${escHtml(r.line)}',date:'${r.date}',category:'${escHtml(r.category)}',defect:'${escHtml(r.defect)}'})">${escHtml(r.defect)}</button></td>
       <td class="num">${r.category==="Process"?r.inQty:0}</td><td class="num">${r.category==="RMD"?r.inQty:0}</td><td class="num">${r.category==="SMT"?r.inQty:0}</td><td class="num"><strong>${r.inQty}</strong></td>
       <td>${escHtml(r.issue)}</td><td style="font-size:0.75rem;color:var(--muted);">Root cause verification on ${escHtml(r.defect)}. Verify machine parameters & operator adherence.</td></tr>`;
   }
@@ -1296,8 +1679,8 @@ function renderTop5Capa(root, A) {
     const lo = A.byLine[l], lk = calcKpis(lo);
     const rows = getLineTop5Rows(A, l);
     html += `<div class="model-block">
-      <div class="model-head">
-        <strong>▶ Line ${escHtml(l)} | Total Input: ${fmtInt(lo.prod)} | Total Defects: ${fmtInt(lo.def)}</strong>
+      <div class="model-head" onclick="openDrillModal({line:'${escHtml(l)}'})">
+        <strong>▶ Line ${escHtml(l)} | Total Input: ${fmtInt(lo.prod)} | Total Defects: ${fmtInt(lo.def)} 🔗</strong>
         <span class="badge ${lk.fpy < 0.97 ? "crit" : "ok"}">FPY: ${fmtPct(lk.fpy)}</span>
       </div>
       <div class="table-wrap"><table><thead><tr>
@@ -1305,7 +1688,10 @@ function renderTop5Capa(root, A) {
         <th>CAPA Action Plan (Editable)</th><th>Owner</th><th>Target Date</th><th>Status</th>
       </tr></thead><tbody>
       ${rows.map(r => `<tr>
-        <td><strong>${r.cat}</strong></td><td>${r.rank}</td><td>${escHtml(r.defect)}</td><td class="num">${r.qty}</td><td class="num">${fmtPct(r.rate)}</td>
+        <td><span class="cat-pill cat-${r.cat}" onclick="openDrillModal({line:'${escHtml(l)}',category:'${r.cat}'})">${r.cat}</span></td>
+        <td>${r.rank}</td>
+        <td>${r.empty ? escHtml(r.defect) : `<button class="drill-link" onclick="openDrillModal({line:'${escHtml(l)}',category:'${r.cat}',defect:'${escHtml(r.defect)}'})">${escHtml(r.defect)}</button>`}</td>
+        <td class="num">${r.qty}</td><td class="num">${fmtPct(r.rate)}</td>
         <td style="font-size:0.75rem;">${escHtml(r.cause)}</td>
         <td>${r.empty ? escHtml(r.action) : `<input class="capa-input" data-key="${escHtml(r.key)}" data-field="action" value="${escHtml(r.action)}" />`}</td>
         <td>${r.empty ? "-" : `<input style="width:110px" data-key="${escHtml(r.key)}" data-field="owner" value="${escHtml(r.owner)}" />`}</td>
@@ -1329,34 +1715,44 @@ function renderLineSheets(root, A) {
   const cur = state.selectedLineTab;
   let html = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start;">
     <div class="card">
-      <h3>Line Report:
+      <h3><span>Line Report:
         <select onchange="state.selectedLineTab=this.value;renderAll()">
           ${A.lines.map(l => `<option value="${escHtml(l)}" ${l===cur?"selected":""}>Line ${escHtml(l)}</option>`).join("")}
-        </select>
+        </select></span>
+        ${cur ? `<button class="primary" onclick="openDrillModal({line:'${escHtml(cur)}'})">📝 Review Line ${escHtml(cur)}</button>` : ""}
       </h3>`;
   if (cur && A.byLine[cur]) {
     const lo = A.byLine[cur];
-    html += `<div class="table-wrap"><table><thead><tr><th>Metric / Defect</th>${A.dates.map(d => `<th class="num">${fmtShortDate(d)}</th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
+    html += `<div class="table-wrap"><table><thead><tr><th>Metric / Defect</th>${A.dates.map(d => `<th class="num"><button class="drill-link" onclick="openDrillModal({line:'${escHtml(cur)}',date:'${d}'})">${fmtShortDate(d)}</button></th>`).join("")}<th class="num">Total</th></tr></thead><tbody>`;
     const kpiRows = [
-      ["Prod Qty", o => fmtInt(o.prod)], ["Process Defect", o => fmtInt(o.proc)], ["RMD Defect", o => fmtInt(o.rmd)],
-      ["SMT Defect", o => fmtInt(o.smt)], ["Total Defect", o => fmtInt(o.def)],
-      ["Process Rate", o => fmtPct(calcKpis(o).procRate)], ["RMD Rate", o => fmtPct(calcKpis(o).rmdRate)],
-      ["SMT Rate", o => fmtPct(calcKpis(o).smtRate)], ["Total Rej Rate", o => fmtPct(calcKpis(o).rejRate)], ["FPY", o => fmtPct(calcKpis(o).fpy)]
+      ["Prod Qty", o => fmtInt(o.prod), ""],
+      ["Process Defect", o => fmtInt(o.proc), "Process"],
+      ["RMD Defect", o => fmtInt(o.rmd), "RMD"],
+      ["SMT Defect", o => fmtInt(o.smt), "SMT"],
+      ["Total Defect", o => fmtInt(o.def), "ALL"],
+      ["Process Rate", o => fmtPct(calcKpis(o).procRate), "Process"],
+      ["RMD Rate", o => fmtPct(calcKpis(o).rmdRate), "RMD"],
+      ["SMT Rate", o => fmtPct(calcKpis(o).smtRate), "SMT"],
+      ["Total Rej Rate", o => fmtPct(calcKpis(o).rejRate), "ALL"],
+      ["FPY", o => fmtPct(calcKpis(o).fpy), ""]
     ];
-    for (const [lbl, fn] of kpiRows) {
-      html += `<tr class="${lbl==="Total Defect"||lbl==="FPY"?"row-total":""}"><td><strong>${lbl}</strong></td>
-        ${A.dates.map(d => `<td class="num">${fn(lo.byDate[d] || {prod:0,proc:0,rmd:0,smt:0,def:0})}</td>`).join("")}
+    for (const [lbl, fn, catClick] of kpiRows) {
+      html += `<tr class="${lbl==="Total Defect"||lbl==="FPY"?"row-total":""}"><td><strong>${catClick && catClick !== "ALL" ? `<button class="drill-link" onclick="openDrillModal({line:'${escHtml(cur)}',category:'${catClick}'})">${lbl}</button>` : lbl}</strong></td>
+        ${A.dates.map(d => {
+          const val = fn(lo.byDate[d] || {prod:0,proc:0,rmd:0,smt:0,def:0});
+          return catClick ? `<td class="num drill-cell" onclick="openDrillModal({line:'${escHtml(cur)}',date:'${d}',category:'${catClick==="ALL"?"":catClick}'})">${val}</td>` : `<td class="num">${val}</td>`;
+        }).join("")}
         <td class="num"><strong>${fn(lo)}</strong></td></tr>`;
     }
     for (const defName of A.allDefectNamesAlpha) {
-      html += `<tr><td>${escHtml(defName)}</td>
-        ${A.dates.map(d => `<td class="num">${(lo.byDate[d]?.defects[defName]) || 0}</td>`).join("")}
-        <td class="num"><strong>${lo.defectsByName[defName] || 0}</strong></td></tr>`;
+      html += `<tr><td><button class="drill-link" onclick="openDrillModal({line:'${escHtml(cur)}',defect:'${escHtml(defName)}'})">${escHtml(defName)}</button></td>
+        ${A.dates.map(d => `<td class="num drill-cell" onclick="openDrillModal({line:'${escHtml(cur)}',date:'${d}',defect:'${escHtml(defName)}'})">${(lo.byDate[d]?.defects[defName]) || 0}</td>`).join("")}
+        <td class="num drill-cell" onclick="openDrillModal({line:'${escHtml(cur)}',defect:'${escHtml(defName)}'})"><strong>${lo.defectsByName[defName] || 0}</strong></td></tr>`;
     }
     html += `</tbody></table></div>`;
   }
-  html += `</div><div class="card"><h3>Top Defects (Pareto)</h3><div class="table-wrap"><table><thead><tr><th>#</th><th>Defect</th><th class="num">Qty</th><th class="num">Share%</th></tr></thead><tbody>
-    ${A.allDefectNames.map((d, i) => `<tr><td>${i+1}</td><td>${escHtml(d)}</td><td class="num">${fmtInt(A.defectPareto[d])}</td><td class="num">${A.totals.def>0?fmtPct(A.defectPareto[d]/A.totals.def):"0.00%"}</td></tr>`).join("")}
+  html += `</div><div class="card"><h3>Top Defects (Pareto) <span style="font-size:0.74rem;color:var(--muted);">Click defect to review</span></h3><div class="table-wrap"><table><thead><tr><th>#</th><th>Defect</th><th class="num">Qty</th><th class="num">Share%</th></tr></thead><tbody>
+    ${A.allDefectNames.map((d, i) => `<tr><td>${i+1}</td><td><button class="drill-link" onclick="openDrillModal({defect:'${escHtml(d)}'})">${escHtml(d)}</button></td><td class="num">${fmtInt(A.defectPareto[d])}</td><td class="num">${A.totals.def>0?fmtPct(A.defectPareto[d]/A.totals.def):"0.00%"}</td></tr>`).join("")}
   </tbody></table></div></div></div>`;
   root.innerHTML = html;
 }
@@ -1382,7 +1778,7 @@ function renderRawData(root, rows) {
   `;
 }
 
-// ===================== EXCELJS EXPORT (ALL HYPERLINKS + CHART IMAGES) =====================
+// ===================== EXCELJS EXPORT (ALL HYPERLINKS + CHART IMAGES + SYSTEMATIC REVIEWS) =====================
 const EX_THIN = { top:{style:"thin"}, left:{style:"thin"}, bottom:{style:"thin"}, right:{style:"thin"} };
 const exFill = rgb => ({ type: "pattern", pattern: "solid", fgColor: { argb: "FF" + rgb } });
 const F_TITLE = { bold: true, size: 14, color: { argb: "FF1F4E79" } };
@@ -1433,7 +1829,7 @@ async function exportMasterWorkbook() {
   const navSheets = [
     "Overall Model Summary", "Overall Line Summary", "Defect Monitoring",
     "Stage-Wise Reports", "Line & Date Defect Review", "Line Wise Top 5 Defects",
-    "Dashboard Charts", "Top Defects", ...lineSheetNames
+    "Systematic Review Log", "Dashboard Charts", "Top Defects", ...lineSheetNames
   ];
 
   const wsIdx = wb.addWorksheet("Index");
@@ -1443,6 +1839,7 @@ async function exportMasterWorkbook() {
   const wsMon = wb.addWorksheet("Defect Monitoring");
   const wsRev = wb.addWorksheet("Line & Date Defect Review");
   const wsTop5 = wb.addWorksheet("Line Wise Top 5 Defects");
+  const wsSysRev = wb.addWorksheet("Systematic Review Log");
   const wsCharts = wb.addWorksheet("Dashboard Charts");
   const wsTopDef = wb.addWorksheet("Top Defects");
   const lineSheetsMap = {};
@@ -1456,6 +1853,7 @@ async function exportMasterWorkbook() {
   wsIdx.getColumn(1).width = 44;
 
   const modelRowMap = {};
+  const defectFirstRowMap = {};
   wsStage.getCell(2, 4).value = "Stage-Wise Model Summary Reports";
   wsStage.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsStage.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
@@ -1502,6 +1900,7 @@ async function exportMasterWorkbook() {
       const sub = items.filter(x => x.stage === st);
       const startR = sr;
       sub.forEach((x, idx) => {
+        if (!defectFirstRowMap[x.defect]) defectFirstRowMap[x.defect] = sr;
         if (idx === 0) wsStage.getCell(sr, 1).value = st || "-";
         wsStage.getCell(sr, 2).value = x.defect;
         wsStage.getCell(sr, 3).value = x.qty; wsStage.getCell(sr, 3).numFmt = "#,##0";
@@ -1555,7 +1954,11 @@ async function exportMasterWorkbook() {
     ];
     specs.forEach(([r, lbl, fn, fillHex, nf]) => {
       const c1 = ws.getCell(r, 1);
-      c1.value = lbl; c1.fill = exFill(fillHex); c1.font = F_BOLD; c1.border = EX_THIN;
+      if (r >= 7 && r <= 9) {
+        makeFormulaLink(c1, lbl, "Line Wise Top 5 Defects", "A5", fillHex, true);
+      } else {
+        c1.value = lbl; c1.fill = exFill(fillHex); c1.font = F_BOLD; c1.border = EX_THIN;
+      }
       hdrCols.forEach((k, i) => {
         const o = (k === "Dec") ? A.totals : objMap[k];
         const cell = ws.getCell(r, i + 2);
@@ -1644,7 +2047,7 @@ async function exportMasterWorkbook() {
     if (rm.status === "Action Required") {
       wsRev.getCell(rr, 9).fill = exFill("F4CCCC"); wsRev.getCell(rr, 12).fill = exFill("F4CCCC");
       wsRev.getCell(rr, 12).font = { bold: true, color: { argb: "FF9C0006" } };
-    } else if (rm.status === "Normal") {
+    } else if (rm.status === "Normal" || rm.status === "Verified / Closed") {
       wsRev.getCell(rr, 12).fill = exFill("C6EFCE");
       wsRev.getCell(rr, 12).font = { bold: true, color: { argb: "FF006100" } };
     }
@@ -1700,6 +2103,7 @@ async function exportMasterWorkbook() {
   wsTop5.getCell(5, 1).fill = exFill("D9E1F2"); wsTop5.getCell(5, 1).font = F_BOLD; wsTop5.getCell(5, 1).border = EX_THIN;
 
   const lineBannerRow = {};
+  const lineCatRowMap = {};
   let tr = 6;
   for (const l of A.lines) {
     const lo = A.byLine[l], lk = calcKpis(lo), lSheet = safeSheetName(l);
@@ -1720,6 +2124,7 @@ async function exportMasterWorkbook() {
     tr++;
 
     getLineTop5Rows(A, l).forEach(r => {
+      if (!lineCatRowMap[`${l}|${r.cat}`]) lineCatRowMap[`${l}|${r.cat}`] = tr;
       makeFormulaLink(wsTop5.getCell(tr, 1), Number(r.line) || r.line, lSheet, "A1", null, true);
       wsTop5.getCell(tr, 2).value = r.cat;
       wsTop5.getCell(tr, 3).value = r.rank;
@@ -1739,6 +2144,39 @@ async function exportMasterWorkbook() {
   }
   wsTop5.columns = [{width:8},{width:10},{width:7},{width:36},{width:11},{width:12},{width:28},{width:40},{width:16},{width:14},{width:10},{width:12}];
 
+  // SYSTEMATIC REVIEW LOG SHEET
+  wsSysRev.getCell(2, 4).value = "Systematic Quality Review & 4M CAPA Log"; wsSysRev.getCell(2, 4).font = F_TITLE;
+  makeFormulaLink(wsSysRev.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
+  ["Line","Date","Category","Model","Defect","4M Factor","Root Cause Analysis","Immediate Containment","CAPA Action Plan","Owner","Target Date","Status","Updated At"].forEach((h, i) => {
+    const cl = wsSysRev.getCell(5, i + 1);
+    cl.value = h; cl.fill = exFill("F4CCCC"); cl.font = F_BOLD; cl.border = EX_THIN;
+  });
+  const sysRevs = Object.values(state.reviewMap).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  if (sysRevs.length) {
+    sysRevs.forEach((rv, i) => {
+      const r = 6 + i;
+      if (rv.line !== "ALL") makeFormulaLink(wsSysRev.getCell(r, 1), rv.line, safeSheetName(rv.line), "A1", null, true);
+      else wsSysRev.getCell(r, 1).value = "ALL";
+      wsSysRev.getCell(r, 2).value = rv.date === "ALL" ? "ALL" : fmtShortDate(rv.date);
+      wsSysRev.getCell(r, 3).value = rv.category;
+      wsSysRev.getCell(r, 4).value = rv.model;
+      wsSysRev.getCell(r, 5).value = rv.defect;
+      wsSysRev.getCell(r, 6).value = rv.factor4M;
+      wsSysRev.getCell(r, 7).value = rv.cause; wsSysRev.getCell(r, 7).alignment = { wrapText: true, vertical: "top" };
+      wsSysRev.getCell(r, 8).value = rv.containment; wsSysRev.getCell(r, 8).alignment = { wrapText: true, vertical: "top" };
+      wsSysRev.getCell(r, 9).value = rv.capa; wsSysRev.getCell(r, 9).alignment = { wrapText: true, vertical: "top" };
+      wsSysRev.getCell(r, 10).value = rv.owner;
+      wsSysRev.getCell(r, 11).value = rv.targetDate;
+      wsSysRev.getCell(r, 12).value = rv.status;
+      wsSysRev.getCell(r, 13).value = (rv.updatedAt || "").slice(0, 16).replace("T", " ");
+      for (let c = 1; c <= 13; c++) wsSysRev.getCell(r, c).border = EX_THIN;
+    });
+  } else {
+    wsSysRev.getCell(6, 1).value = "No systematic reviews saved yet. Click any Line, Category, Date, or Defect in the web dashboard to log reviews.";
+  }
+  wsSysRev.columns = [{width:10},{width:12},{width:11},{width:18},{width:20},{width:18},{width:32},{width:30},{width:34},{width:16},{width:13},{width:16},{width:18}];
+
+  // DASHBOARD CHARTS
   wsCharts.getCell(2, 4).value = "Dashboard Snapshot Charts"; wsCharts.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsCharts.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
   const cfgs = buildChartConfigs(A);
@@ -1753,6 +2191,7 @@ async function exportMasterWorkbook() {
   wsCharts.addImage(imgIds[2], "B25:T41");
   wsCharts.addImage(imgIds[3], "B43:T63");
 
+  // TOP DEFECTS
   wsTopDef.getCell(2, 4).value = "Top Defects List"; wsTopDef.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsTopDef.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
   ["Defects", "Qty"].forEach((h, i) => {
@@ -1761,11 +2200,12 @@ async function exportMasterWorkbook() {
   });
   A.allDefectNames.forEach((d, i) => {
     const r = 6 + i;
-    wsTopDef.getCell(r, 1).value = d; wsTopDef.getCell(r, 1).border = EX_THIN;
+    makeFormulaLink(wsTopDef.getCell(r, 1), d, "Stage-Wise Reports", `B${defectFirstRowMap[d] || 1}`, null, true);
     wsTopDef.getCell(r, 2).value = A.defectPareto[d]; wsTopDef.getCell(r, 2).numFmt = "#,##0"; wsTopDef.getCell(r, 2).border = EX_THIN;
   });
   wsTopDef.columns = [{ width: 26 }, { width: 12 }, { width: 6 }, { width: 22 }];
 
+  // INDIVIDUAL LINE SHEETS
   for (const l of A.lines) {
     const wsL = lineSheetsMap[l], lo = A.byLine[l];
     wsL.getCell(2, 4).value = `Line Report: ${l}`; wsL.getCell(2, 4).font = F_TITLE;
@@ -1781,20 +2221,24 @@ async function exportMasterWorkbook() {
     wsL.getCell(5, lTotCol).value = "Total"; wsL.getCell(5, lTotCol).fill = exFill("F4CCCC"); wsL.getCell(5, lTotCol).font = F_BOLD; wsL.getCell(5, lTotCol).border = EX_THIN;
 
     const lSpecs = [
-      [6, "Prod Qty", o => o.prod, "FCE4D6", "#,##0"],
-      [7, "Process Defect", o => o.proc, "D9E1F2", "#,##0"],
-      [8, "RMD Defect", o => o.rmd, "D9E1F2", "#,##0"],
-      [9, "SMT Defect", o => o.smt, "D9E1F2", "#,##0"],
-      [10, "Total Defect", o => o.def, "D9E1F2", "#,##0"],
-      [11, "Process Rate", o => calcKpis(o).procRate, "FFFF00", "0.00%"],
-      [12, "RMD Rate", o => calcKpis(o).rmdRate, "FFFF00", "0.00%"],
-      [13, "SMT Rate", o => calcKpis(o).smtRate, "FFFF00", "0.00%"],
-      [14, "Total Rej Rate", o => calcKpis(o).rejRate, "FFFF00", "0.00%"],
-      [15, "FPY", o => calcKpis(o).fpy, "FFFF00", "0.00%"]
+      [6, "Prod Qty", o => o.prod, "FCE4D6", "#,##0", ""],
+      [7, "Process Defect", o => o.proc, "D9E1F2", "#,##0", "Process"],
+      [8, "RMD Defect", o => o.rmd, "D9E1F2", "#,##0", "RMD"],
+      [9, "SMT Defect", o => o.smt, "D9E1F2", "#,##0", "SMT"],
+      [10, "Total Defect", o => o.def, "D9E1F2", "#,##0", ""],
+      [11, "Process Rate", o => calcKpis(o).procRate, "FFFF00", "0.00%", "Process"],
+      [12, "RMD Rate", o => calcKpis(o).rmdRate, "FFFF00", "0.00%", "RMD"],
+      [13, "SMT Rate", o => calcKpis(o).smtRate, "FFFF00", "0.00%", "SMT"],
+      [14, "Total Rej Rate", o => calcKpis(o).rejRate, "FFFF00", "0.00%", ""],
+      [15, "FPY", o => calcKpis(o).fpy, "FFFF00", "0.00%", ""]
     ];
-    lSpecs.forEach(([r, lbl, fn, fillHex, nf]) => {
+    lSpecs.forEach(([r, lbl, fn, fillHex, nf, catLink]) => {
       const c1 = wsL.getCell(r, 1);
-      c1.value = lbl; c1.fill = exFill(fillHex); c1.font = F_BOLD; c1.border = EX_THIN;
+      if (catLink) {
+        makeFormulaLink(c1, lbl, "Line Wise Top 5 Defects", `A${lineCatRowMap[`${l}|${catLink}`] || lineBannerRow[l] || 1}`, fillHex, true);
+      } else {
+        c1.value = lbl; c1.fill = exFill(fillHex); c1.font = F_BOLD; c1.border = EX_THIN;
+      }
       A.dates.forEach((d, i) => {
         const o = lo.byDate[d] || { prod:0, proc:0, rmd:0, smt:0, def:0 };
         const cl = wsL.getCell(r, i + 2);
@@ -1807,7 +2251,7 @@ async function exportMasterWorkbook() {
 
     A.allDefectNamesAlpha.forEach((dn, idx) => {
       const r = 16 + idx;
-      wsL.getCell(r, 1).value = dn; wsL.getCell(r, 1).border = EX_THIN;
+      makeFormulaLink(wsL.getCell(r, 1), dn, "Stage-Wise Reports", `B${defectFirstRowMap[dn] || 1}`, null, true);
       A.dates.forEach((d, di) => {
         const cl = wsL.getCell(r, di + 2);
         cl.value = lo.byDate[d]?.defects[dn] || 0; cl.numFmt = "#,##0"; cl.border = EX_THIN;
@@ -1826,7 +2270,7 @@ async function exportMasterWorkbook() {
   link.download = `Master_Quality_Report_Buds_${new Date().toISOString().slice(0, 10)}.xlsx`;
   link.click();
   URL.revokeObjectURL(url);
-  toast("Exported Master Quality Report (.xlsx) with all hyperlinks & charts!");
+  toast("Exported Master Quality Report (.xlsx) with all hyperlinks, charts & systematic reviews!");
 }
 
 function openOcrModal() { document.getElementById("ocrModal").showModal(); }
@@ -1908,13 +2352,13 @@ async function saveCloudSettings() {
 async function cloudPush() {
   await saveCloudSettings();
   if (!state.gasUrl || !state.pin) return alert("Enter Apps Script URL and 4-digit PIN.");
-  const payload = { verified_until: state.verified_until, capaMap: state.capaMap, records: state.records, updatedAt: new Date().toISOString() };
+  const payload = { verified_until: state.verified_until, capaMap: state.capaMap, reviewMap: state.reviewMap, records: state.records, updatedAt: new Date().toISOString() };
   const resp = await fetch(state.gasUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ pin: state.pin, action: "save", payload }) });
   const res = await resp.json();
   if (!res.ok) return alert("Cloud push error: " + (res.error || "Unknown"));
   document.getElementById("cloudModal").close();
   updateStatusBadges("Synced");
-  toast("Pushed dataset & CAPA logs to Google Drive!");
+  toast("Pushed dataset, Systematic Reviews & CAPA logs to Google Drive!");
 }
 async function cloudPull() {
   await saveCloudSettings();
@@ -1927,6 +2371,11 @@ async function cloudPull() {
   if (p.capaMap) {
     for (const [k, v] of Object.entries(p.capaMap)) {
       if (!state.capaMap[k] || (v.updatedAt || "") > (state.capaMap[k].updatedAt || "")) state.capaMap[k] = v;
+    }
+  }
+  if (p.reviewMap) {
+    for (const [k, v] of Object.entries(p.reviewMap)) {
+      if (!state.reviewMap[k] || (v.updatedAt || "") > (state.reviewMap[k].updatedAt || "")) state.reviewMap[k] = v;
     }
   }
   if (Array.isArray(p.records) && p.records.length) {
@@ -1944,8 +2393,9 @@ async function cloudPull() {
 
 async function persistState() {
   await dbSet("buds_state", {
-    records: state.records, capaMap: state.capaMap, verified_until: state.verified_until,
-    gasUrl: state.gasUrl, pin: state.pin, ghRepo: state.ghRepo, ghToken: state.ghToken, lastFeedAt: state.lastFeedAt
+    records: state.records, capaMap: state.capaMap, reviewMap: state.reviewMap,
+    verified_until: state.verified_until, gasUrl: state.gasUrl, pin: state.pin,
+    ghRepo: state.ghRepo, ghToken: state.ghToken, lastFeedAt: state.lastFeedAt
   });
 }
 function updateStatusBadges(cloudStatus) {
@@ -1996,6 +2446,8 @@ document.getElementById("tabBar").addEventListener("click", e => {
   const saved = await dbGet("buds_state");
   if (saved) {
     Object.assign(state, saved);
+    state.capaMap = state.capaMap || {};
+    state.reviewMap = state.reviewMap || {};
     state.records.forEach(normalizeRecordInPlace);
   }
   updateStatusBadges();
