@@ -57,8 +57,11 @@
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
     }
     button:hover, .btn:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
     button.primary { background: linear-gradient(135deg, #2563eb, #7c3aed); border: none; color: #fff; }
     button.primary:hover { filter: brightness(1.08); color: #fff; }
+    button.amber { background: linear-gradient(135deg, #f59e0b, #ea580c); border: none; color: #fff; }
+    button.amber:hover { filter: brightness(1.08); color: #fff; }
     button.success { background: linear-gradient(135deg, #16a34a, #059669); border: none; color: #fff; }
     button.success:hover { filter: brightness(1.08); color: #fff; }
     button.danger { background: linear-gradient(135deg, #dc2626, #e11d48); border: none; color: #fff; }
@@ -172,6 +175,10 @@
       text-align: center; padding: 36px 20px; background: var(--panel);
       border: 2px dashed #cbd5e1; border-radius: 14px; color: var(--muted);
     }
+    .steps-box {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px;
+      font-size: 0.8rem; color: #334155; margin-bottom: 12px;
+    }
     @media (max-width: 680px) {
       .charts-grid { grid-template-columns: 1fr; }
     }
@@ -190,15 +197,17 @@
     </div>
   </div>
   <div class="toolbar">
+    <button id="syncMailNowBtn" class="amber" onclick="syncMailNow()" title="Immediately fetch new email from Gmail & load report">⚡ Sync Mail Now</button>
+    <button onclick="openMailSyncModal()" title="Configure instant mail sync token">⚙️ Mail Sync Setup</button>
+    <button onclick="loadAutoFeed(true)" title="Reload already-fetched buds_feed.json">🔄 Reload Feed</button>
     <label class="btn" title="Upload Repair Team Excel (.xlsx)">
-      📥 Upload Buds Excel
+      📥 Upload Excel
       <input type="file" id="excelInput" accept=".xlsx,.xls,.xlsm,.csv" hidden />
     </label>
-    <button onclick="openOcrModal()">📷 OCR / Paste Screenshot</button>
-    <button onclick="openVerifyModal()">🔒 Verify Lock</button>
-    <button onclick="openCloudModal()">☁️ Cloud Sync</button>
-    <button onclick="loadAutoFeed(true)">🔄 Refresh Mail Feed</button>
-    <button class="success" onclick="exportMasterWorkbook()">📊 Export Master Report (.xlsx)</button>
+    <button onclick="openOcrModal()">📷 OCR</button>
+    <button onclick="openVerifyModal()">🔒 Lock</button>
+    <button onclick="openCloudModal()">☁️ Cloud</button>
+    <button class="success" onclick="exportMasterWorkbook()">📊 Export Report (.xlsx)</button>
   </div>
 </header>
 
@@ -250,6 +259,39 @@
   <div id="kpiRow" class="kpi-grid"></div>
   <div id="tabContent"></div>
 </div>
+
+<!-- Instant Mail Sync Setup Modal -->
+<dialog id="mailSyncModal">
+  <div class="modal-head">
+    <h3>⚡ Instant Mail Sync Setup (One-Time)</h3>
+    <button onclick="document.getElementById('mailSyncModal').close()">✕</button>
+  </div>
+  <div class="steps-box">
+    <strong>To enable 1-click "⚡ Sync Mail Now" directly from this website:</strong>
+    <ol style="margin:6px 0 0 18px;padding:0;">
+      <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" style="color:#2563eb;font-weight:600;">GitHub Fine-grained Token</a>.</li>
+      <li>Under <strong>Repository access</strong> → choose <strong>Only select repositories</strong> → select <strong><code>buds-quality-report</code></strong>.</li>
+      <li>Under <strong>Permissions → Repository permissions</strong>: set <strong>Actions</strong> = <code>Read and write</code> &amp; <strong>Contents</strong> = <code>Read-only</code>.</li>
+      <li>Generate token, paste it below and click <strong>Save &amp; Sync Now</strong>.</li>
+    </ol>
+  </div>
+  <div class="grid-2" style="margin-bottom:12px;">
+    <div class="field">
+      <label>GitHub Repository (owner/repo)</label>
+      <input type="text" id="ghRepoInput" placeholder="akashgcalifonix-crypto/buds-quality-report" />
+    </div>
+    <div class="field">
+      <label>GitHub Token (Saved locally in browser)</label>
+      <input type="password" id="ghTokenInput" placeholder="github_pat_..." />
+    </div>
+  </div>
+  <div id="syncModalStatus" style="font-size:0.82rem;color:var(--accent);margin-bottom:10px;"></div>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+    <button onclick="window.open('https://github.com/akashgcalifonix-crypto/buds-quality-report/actions/workflows/fetch_buds_mail.yml','_blank')">↗️ Open GitHub Actions</button>
+    <button onclick="saveMailSyncSettings()">Save Only</button>
+    <button class="amber" onclick="saveAndRunMailSync()">⚡ Save & Sync Now</button>
+  </div>
+</dialog>
 
 <dialog id="ocrModal">
   <div class="modal-head">
@@ -313,6 +355,8 @@
 const DB_NAME = "califonix_buds_qa_db";
 const DB_STORE = "kv";
 const FEED_URL = "./data/buds_feed.json";
+const DEFAULT_GH_REPO = "akashgcalifonix-crypto/buds-quality-report";
+const WORKFLOW_FILE = "fetch_buds_mail.yml";
 
 const state = {
   records: [],
@@ -320,6 +364,8 @@ const state = {
   verified_until: "",
   gasUrl: "",
   pin: "",
+  ghRepo: DEFAULT_GH_REPO,
+  ghToken: "",
   activeTab: "dashboard",
   selectedLineTab: "",
   lastFeedAt: "",
@@ -535,12 +581,12 @@ async function dbSet(key, val) {
   });
 }
 
-function toast(msg) {
+function toast(msg, ms = 3500) {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.style.display = "block";
   clearTimeout(window._tTimer);
-  window._tTimer = setTimeout(() => { el.style.display = "none"; }, 3500);
+  window._tTimer = setTimeout(() => { el.style.display = "none"; }, ms);
 }
 
 function escHtml(s) {
@@ -700,28 +746,140 @@ document.getElementById("excelInput").addEventListener("change", async e => {
   }
 });
 
+async function applyFeedPayload(data, manual = false) {
+  const rows = Array.isArray(data.records) ? data.records : [];
+  state.lastFeedAt = data.updated_at || "";
+  if (rows.length) {
+    const { added, skippedLocked } = mergeIncomingRecords(rows, true);
+    await persistState();
+    populateFilterOptions();
+    renderAll();
+    if (manual) toast(`Synced ${added} rows${skippedLocked ? ` (${skippedLocked} locked kept)` : ""}!`);
+  } else if (manual) {
+    toast("Feed loaded (0 records yet).");
+  }
+  updateStatusBadges();
+}
+
 async function loadAutoFeed(manual = false) {
   try {
     const resp = await fetch(FEED_URL + "?t=" + Date.now(), { cache: "no-store" });
     if (!resp.ok) throw new Error("Feed not found");
     const data = await resp.json();
-    const rows = Array.isArray(data.records) ? data.records : [];
-    state.lastFeedAt = data.updated_at || "";
-    if (rows.length) {
-      const { added } = mergeIncomingRecords(rows, true);
-      await persistState();
-      populateFilterOptions();
-      renderAll();
-      if (manual) toast(`Mail feed synced: ${added} rows loaded.`);
-    } else if (manual) {
-      toast("Mail feed loaded (0 records yet).");
-    }
-    updateStatusBadges();
+    await applyFeedPayload(data, manual);
   } catch (err) {
-    if (manual) toast("Feed unavailable yet (upload Excel or run GitHub Actions first).");
+    if (manual) toast("Feed unavailable yet (upload Excel or run Sync Mail Now).");
   }
 }
 
+// ===================== 1-CLICK INSTANT MAIL SYNC =====================
+function openMailSyncModal() {
+  document.getElementById("ghRepoInput").value = state.ghRepo || DEFAULT_GH_REPO;
+  document.getElementById("ghTokenInput").value = state.ghToken || "";
+  document.getElementById("syncModalStatus").textContent = "";
+  document.getElementById("mailSyncModal").showModal();
+}
+
+async function saveMailSyncSettings() {
+  state.ghRepo = document.getElementById("ghRepoInput").value.trim() || DEFAULT_GH_REPO;
+  state.ghToken = document.getElementById("ghTokenInput").value.trim();
+  await persistState();
+  toast("Mail Sync settings saved.");
+}
+
+async function saveAndRunMailSync() {
+  await saveMailSyncSettings();
+  if (!state.ghToken) {
+    document.getElementById("syncModalStatus").textContent = "Please paste a GitHub Token first.";
+    return;
+  }
+  document.getElementById("mailSyncModal").close();
+  syncMailNow();
+}
+
+async function fetchFeedViaGitHubApi(repo, token) {
+  const hdrs = { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` };
+  const dirResp = await fetch(`https://api.github.com/repos/${repo}/contents/data?ref=main&t=${Date.now()}`, { headers: hdrs });
+  if (!dirResp.ok) throw new Error("Could not list data/ folder");
+  const files = await dirResp.json();
+  const f = files.find(x => x.name === "buds_feed.json");
+  if (!f) throw new Error("buds_feed.json not found");
+  const blobResp = await fetch(`https://api.github.com/repos/${repo}/git/blobs/${f.sha}`, { headers: hdrs });
+  if (!blobResp.ok) throw new Error("Could not read buds_feed.json blob");
+  const blobJson = await blobResp.json();
+  const bin = atob(blobJson.content.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+}
+
+async function syncMailNow() {
+  if (!state.ghToken) {
+    openMailSyncModal();
+    return;
+  }
+  const repo = state.ghRepo || DEFAULT_GH_REPO;
+  const btn = document.getElementById("syncMailNowBtn");
+  const origText = btn.textContent;
+  btn.disabled = true;
+
+  try {
+    btn.textContent = "⏳ Triggering...";
+    toast("Triggering GitHub mail fetcher...", 10000);
+    const hdrs = {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${state.ghToken}`,
+      "Content-Type": "application/json"
+    };
+    const disp = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/dispatches`, {
+      method: "POST",
+      headers: hdrs,
+      body: JSON.stringify({ ref: "main" })
+    });
+    if (disp.status === 401 || disp.status === 403) {
+      throw new Error("GitHub Token rejected (needs Actions: Read & Write permission).");
+    }
+    if (!disp.ok) {
+      throw new Error(`Dispatch failed (HTTP ${disp.status}). Check repo name & workflow.`);
+    }
+
+    const triggerTime = Date.now() - 5000;
+    await new Promise(r => setTimeout(r, 3500));
+
+    let done = false;
+    for (let attempt = 1; attempt <= 24; attempt++) {
+      btn.textContent = `⏳ Syncing (${attempt * 4}s)...`;
+      toast(`Fetching email & updating feed (${attempt * 4}s)...`, 6000);
+      const runsResp = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/${WORKFLOW_FILE}/runs?per_page=1&t=${Date.now()}`, { headers: hdrs });
+      if (runsResp.ok) {
+        const runsData = await runsResp.json();
+        const latest = runsData.workflow_runs && runsData.workflow_runs[0];
+        if (latest && new Date(latest.created_at).getTime() >= triggerTime) {
+          if (latest.status === "completed") {
+            if (latest.conclusion !== "success") {
+              throw new Error(`Mail fetcher finished with status: ${latest.conclusion}. Check GitHub Actions log.`);
+            }
+            done = true;
+            break;
+          }
+        }
+      }
+      await new Promise(r => setTimeout(r, 4000));
+    }
+
+    if (!done) throw new Error("Timed out waiting for GitHub Actions. Click Reload Feed in 30s.");
+
+    btn.textContent = "⬇️ Loading Data...";
+    const feedJson = await fetchFeedViaGitHubApi(repo, state.ghToken);
+    await applyFeedPayload(feedJson, true);
+  } catch (err) {
+    alert("Mail Sync Notice: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origText;
+  }
+}
+
+// ===================== ANALYTICS ENGINE =====================
 function getFilteredRecords() {
   const from = document.getElementById("fFrom").value;
   const to = document.getElementById("fTo").value;
@@ -847,7 +1005,7 @@ function renderAll() {
   state.charts = {};
 
   if (!rows.length) {
-    root.innerHTML = `<div class="empty-box"><h3>No Buds Data Loaded Yet</h3><p>Click <strong>📥 Upload Buds Excel</strong> to import your Repair sheet, or click <strong>🔄 Refresh Mail Feed</strong> once GitHub Actions has fetched your email.</p></div>`;
+    root.innerHTML = `<div class="empty-box"><h3>No Buds Data Loaded Yet</h3><p>Click <strong>⚡ Sync Mail Now</strong> to fetch the latest email, or <strong>📥 Upload Excel</strong> / <strong>🔄 Reload Feed</strong>.</p></div>`;
     return;
   }
 
@@ -1262,7 +1420,7 @@ function renderOffscreenChartPng(cfg, w = 880, h = 420) {
 
 async function exportMasterWorkbook() {
   const rows = getFilteredRecords();
-  if (!rows.length) return alert("No records to export. Upload Buds Excel or refresh feed first.");
+  if (!rows.length) return alert("No records to export. Upload Buds Excel or sync mail first.");
   if (typeof ExcelJS === "undefined") return alert("ExcelJS library still loading. Please try again in 2 seconds.");
 
   toast("Building Master Quality Report with all hyperlinks & charts...");
@@ -1278,7 +1436,6 @@ async function exportMasterWorkbook() {
     "Dashboard Charts", "Top Defects", ...lineSheetNames
   ];
 
-  // Create sheets in exact reference order
   const wsIdx = wb.addWorksheet("Index");
   const wsStage = wb.addWorksheet("Stage-Wise Reports");
   const wsModSum = wb.addWorksheet("Overall Model Summary");
@@ -1291,7 +1448,6 @@ async function exportMasterWorkbook() {
   const lineSheetsMap = {};
   A.lines.forEach(l => { lineSheetsMap[l] = wb.addWorksheet(safeSheetName(l)); });
 
-  // 1. INDEX
   wsIdx.getCell(4, 1).value = "Master Quality Report Navigation";
   wsIdx.getCell(4, 1).font = F_TITLE;
   navSheets.forEach((s, i) => {
@@ -1299,7 +1455,6 @@ async function exportMasterWorkbook() {
   });
   wsIdx.getColumn(1).width = 44;
 
-  // 2. STAGE-WISE REPORTS (build first so we know exact modelRowMap)
   const modelRowMap = {};
   wsStage.getCell(2, 4).value = "Stage-Wise Model Summary Reports";
   wsStage.getCell(2, 4).font = F_TITLE;
@@ -1363,7 +1518,6 @@ async function exportMasterWorkbook() {
   }
   wsStage.columns = [{ width: 12 }, { width: 24 }, { width: 18 }, { width: 18 }, { width: 28 }];
 
-  // 3 & 4. OVERALL MODEL SUMMARY & OVERALL LINE SUMMARY
   function fillMatrixWorksheet(ws, title, colKeys, objMap, mode) {
     ws.getCell(2, 4).value = title; ws.getCell(2, 4).font = F_TITLE;
     makeFormulaLink(ws.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
@@ -1416,7 +1570,6 @@ async function exportMasterWorkbook() {
   fillMatrixWorksheet(wsModSum, "Overall Model Summary", A.models, A.byModel, "model");
   fillMatrixWorksheet(wsLineSum, "Overall Line Summary", A.lines, A.byLine, "line");
 
-  // 5. DEFECT MONITORING
   wsMon.getCell(2, 4).value = "Defect Monitoring"; wsMon.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsMon.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
   wsMon.getCell(5, 1).value = "Defect Monitoring";
@@ -1459,7 +1612,6 @@ async function exportMasterWorkbook() {
   });
   wsMon.columns = [{ width: 18 }, ...A.dates.map(() => ({ width: 11 })), { width: 12 }];
 
-  // 6. LINE & DATE DEFECT REVIEW
   const lineDateReviewRow = {};
   wsRev.getCell(2, 4).value = "Line & Date Defect Review & Improvement Report"; wsRev.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsRev.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
@@ -1541,7 +1693,6 @@ async function exportMasterWorkbook() {
   });
   wsRev.columns = [{width:8},{width:10},{width:18},{width:10},{width:10},{width:20},{width:11},{width:10},{width:10},{width:11},{width:42},{width:42},{width:14}];
 
-  // 7. LINE WISE TOP 5 DEFECTS
   wsTop5.getCell(2, 4).value = "Line-Wise Top 5 Defect Analysis (Process, RMD, SMT) & Action Plan"; wsTop5.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsTop5.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
   wsTop5.getCell(5, 1).value = "Line-Wise Top 5 Defect Analysis (Process, RMD, SMT Separate) & Corrective Action Writing Log";
@@ -1588,7 +1739,6 @@ async function exportMasterWorkbook() {
   }
   wsTop5.columns = [{width:8},{width:10},{width:7},{width:36},{width:11},{width:12},{width:28},{width:40},{width:16},{width:14},{width:10},{width:12}];
 
-  // 8. DASHBOARD CHARTS (Embedded PNG Snapshots)
   wsCharts.getCell(2, 4).value = "Dashboard Snapshot Charts"; wsCharts.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsCharts.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
   const cfgs = buildChartConfigs(A);
@@ -1603,7 +1753,6 @@ async function exportMasterWorkbook() {
   wsCharts.addImage(imgIds[2], "B25:T41");
   wsCharts.addImage(imgIds[3], "B43:T63");
 
-  // 9. TOP DEFECTS
   wsTopDef.getCell(2, 4).value = "Top Defects List"; wsTopDef.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsTopDef.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
   ["Defects", "Qty"].forEach((h, i) => {
@@ -1617,7 +1766,6 @@ async function exportMasterWorkbook() {
   });
   wsTopDef.columns = [{ width: 26 }, { width: 12 }, { width: 6 }, { width: 22 }];
 
-  // 10. INDIVIDUAL LINE SHEETS
   for (const l of A.lines) {
     const wsL = lineSheetsMap[l], lo = A.byLine[l];
     wsL.getCell(2, 4).value = `Line Report: ${l}`; wsL.getCell(2, 4).font = F_TITLE;
@@ -1795,7 +1943,10 @@ async function cloudPull() {
 }
 
 async function persistState() {
-  await dbSet("buds_state", { records: state.records, capaMap: state.capaMap, verified_until: state.verified_until, gasUrl: state.gasUrl, pin: state.pin, lastFeedAt: state.lastFeedAt });
+  await dbSet("buds_state", {
+    records: state.records, capaMap: state.capaMap, verified_until: state.verified_until,
+    gasUrl: state.gasUrl, pin: state.pin, ghRepo: state.ghRepo, ghToken: state.ghToken, lastFeedAt: state.lastFeedAt
+  });
 }
 function updateStatusBadges(cloudStatus) {
   const lb = document.getElementById("lockBadge");
