@@ -144,7 +144,6 @@
     .cell-ok { background: #dcfce7 !important; color: #15803d !important; font-weight: 600; }
     .row-total td { background: #e0f2fe !important; color: #0c4a6e; font-weight: 700; border-top: 2px solid #7dd3fc; }
 
-    /* Hyperlink-style drilldown buttons/cells */
     .drill-link {
       color: #1d4ed8; font-weight: 700; text-decoration: underline;
       text-decoration-style: dotted; text-underline-offset: 3px;
@@ -262,6 +261,15 @@
       <select id="fModel" onchange="renderAll()"><option value="">All Models</option></select>
     </div>
     <div class="field">
+      <label>Category</label>
+      <select id="fCat" onchange="renderAll()">
+        <option value="">All Categories</option>
+        <option value="Process">Process</option>
+        <option value="RMD">RMD</option>
+        <option value="SMT">SMT</option>
+      </select>
+    </div>
+    <div class="field">
       <label>WIP Filter</label>
       <select id="fWip" onchange="renderAll()">
         <option value="all">Include WIP (Master Match)</option>
@@ -270,7 +278,7 @@
       </select>
     </div>
     <div class="field">
-      <label>Search Defect / Issue</label>
+      <label>Search Defect / Cause</label>
       <input type="text" id="fSearch" placeholder="e.g. MIC Fail, Mylar Shift..." oninput="renderAll()" />
     </div>
     <button onclick="resetFilters()">Reset Filters</button>
@@ -323,7 +331,11 @@
       <label>Defect</label>
       <select id="dDefect" onchange="renderDrillModal()"></select>
     </div>
-    <div class="field" style="flex:1;min-width:240px;">
+    <div class="field">
+      <label>Cause / Issue</label>
+      <select id="dIssue" onchange="renderDrillModal()"></select>
+    </div>
+    <div class="field" style="flex:1;min-width:220px;">
       <label>Category Filter</label>
       <div class="pill-group" id="dCatPills">
         <button class="pill-btn active" data-cat="">All</button>
@@ -517,7 +529,7 @@ const state = {
   selectedLineTab: "",
   lastFeedAt: "",
   charts: {},
-  drill: { line: "", date: "", model: "", defect: "", category: "" }
+  drill: { line: "", date: "", model: "", defect: "", issue: "", category: "" }
 };
 
 // ===================== DEFECT & CAUSE AUTO-CORRECTION =====================
@@ -1027,14 +1039,15 @@ async function syncMailNow() {
   }
 }
 
-// ===================== ANALYTICS ENGINE =====================
-function getFilteredRecords() {
+// ===================== ANALYTICS ENGINE (SEPARATE PROD vs DEFECT FILTERING) =====================
+// Production Qty depends ONLY on Date, Line, Model, and WIP.
+// Category and Search (Defect/Cause) filter ONLY defects, keeping Production Qty constant!
+function getProdBaseRecords() {
   const from = document.getElementById("fFrom").value;
   const to = document.getElementById("fTo").value;
   const line = document.getElementById("fLine").value;
   const model = document.getElementById("fModel").value;
   const wipMode = document.getElementById("fWip").value;
-  const search = document.getElementById("fSearch").value.trim().toLowerCase();
 
   return state.records.filter(r => {
     if (from && r.date < from) return false;
@@ -1043,8 +1056,18 @@ function getFilteredRecords() {
     if (model && r.model !== model) return false;
     if (wipMode === "no_wip" && r.wip) return false;
     if (wipMode === "only_wip" && !r.wip) return false;
+    return true;
+  });
+}
+
+function getFilteredDefectRecords(prodRows) {
+  const cat = document.getElementById("fCat").value;
+  const search = document.getElementById("fSearch").value.trim().toLowerCase();
+  return prodRows.filter(r => {
+    if (!isDefectRow(r)) return false;
+    if (cat && r.category !== cat) return false;
     if (search) {
-      const hay = `${r.model} ${r.defect} ${r.issue} ${r.stage} ${r.category}`.toLowerCase();
+      const hay = `${r.defect} ${r.issue} ${r.stage} ${r.category} ${r.model}`.toLowerCase();
       if (!hay.includes(search)) return false;
     }
     return true;
@@ -1055,12 +1078,13 @@ function isDefectRow(r) {
   return (r.category === "Process" || r.category === "RMD" || r.category === "SMT") && r.inQty > 0 && r.defect;
 }
 
-function buildAnalytics(rows) {
-  rows.forEach(normalizeRecordInPlace);
+function buildAnalytics(prodRows, defectRows) {
+  prodRows.forEach(normalizeRecordInPlace);
+  defectRows.forEach(normalizeRecordInPlace);
 
-  const dates = [...new Set(rows.map(r => r.date))].sort();
-  const lines = [...new Set(rows.map(r => r.line))].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
-  const models = [...new Set(rows.map(r => r.model))].sort((a, b) => a.localeCompare(b));
+  const dates = [...new Set(prodRows.map(r => r.date))].sort();
+  const lines = [...new Set(prodRows.map(r => r.line))].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+  const models = [...new Set(prodRows.map(r => r.model))].sort((a, b) => a.localeCompare(b));
 
   const totals = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0, pending: 0 };
   const byModel = {}, byLine = {}, byDate = {}, byLineDate = {};
@@ -1070,7 +1094,8 @@ function buildAnalytics(rows) {
   for (const l of lines) byLine[l] = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0, defectsByName: {}, byDate: {} };
   for (const d of dates) byDate[d] = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0 };
 
-  for (const r of rows) {
+  // 1. Accumulate Production Qty strictly from prodRows (Date + Line + Model + WIP)
+  for (const r of prodRows) {
     totals.prod += r.inputQty;
     byModel[r.model].prod += r.inputQty;
     byLine[r.line].prod += r.inputQty;
@@ -1082,37 +1107,40 @@ function buildAnalytics(rows) {
 
     if (!byLine[r.line].byDate[r.date]) byLine[r.line].byDate[r.date] = { prod: 0, proc: 0, rmd: 0, smt: 0, def: 0, defects: {} };
     byLine[r.line].byDate[r.date].prod += r.inputQty;
+  }
 
-    if (isDefectRow(r)) {
-      const q = r.inQty;
-      totals.def += q; totals.pending += r.pendingQty;
-      byModel[r.model].def += q; byLine[r.line].def += q; byDate[r.date].def += q;
-      byLineDate[ldKey].def += q; byLine[r.line].byDate[r.date].def += q;
+  // 2. Accumulate Defect Qty from defectRows (also filtered by Category / Search)
+  for (const r of defectRows) {
+    const q = r.inQty;
+    totals.def += q; totals.pending += r.pendingQty;
+    byModel[r.model].def += q; byLine[r.line].def += q; byDate[r.date].def += q;
+    const ldKey = `${r.line}|${r.date}`;
+    byLineDate[ldKey].def += q;
+    byLine[r.line].byDate[r.date].def += q;
 
-      if (r.category === "Process") {
-        totals.proc += q; byModel[r.model].proc += q; byLine[r.line].proc += q; byDate[r.date].proc += q; byLineDate[ldKey].proc += q; byLine[r.line].byDate[r.date].proc += q;
-      } else if (r.category === "RMD") {
-        totals.rmd += q; byModel[r.model].rmd += q; byLine[r.line].rmd += q; byDate[r.date].rmd += q; byLineDate[ldKey].rmd += q; byLine[r.line].byDate[r.date].rmd += q;
-      } else if (r.category === "SMT") {
-        totals.smt += q; byModel[r.model].smt += q; byLine[r.line].smt += q; byDate[r.date].smt += q; byLineDate[ldKey].smt += q; byLine[r.line].byDate[r.date].smt += q;
-      }
-
-      byLineDate[ldKey].items.push(r);
-      detailedItems.push(r);
-
-      defectPareto[r.defect] = (defectPareto[r.defect] || 0) + q;
-      byLine[r.line].defectsByName[r.defect] = (byLine[r.line].defectsByName[r.defect] || 0) + q;
-      byLine[r.line].byDate[r.date].defects[r.defect] = (byLine[r.line].byDate[r.date].defects[r.defect] || 0) + q;
-
-      const smKey = `${r.model}|${r.stage}|${r.defect}|${r.issue}`;
-      if (!stageDefectModel[smKey]) stageDefectModel[smKey] = { model: r.model, stage: r.stage, defect: r.defect, issue: r.issue, qty: 0 };
-      stageDefectModel[smKey].qty += q;
-
-      const lcdKey = `${r.line}|${r.category}|${r.defect}`;
-      if (!lineCatDefect[lcdKey]) lineCatDefect[lcdKey] = { line: r.line, category: r.category, defect: r.defect, qty: 0, issues: {} };
-      lineCatDefect[lcdKey].qty += q;
-      if (r.issue) lineCatDefect[lcdKey].issues[r.issue] = (lineCatDefect[lcdKey].issues[r.issue] || 0) + q;
+    if (r.category === "Process") {
+      totals.proc += q; byModel[r.model].proc += q; byLine[r.line].proc += q; byDate[r.date].proc += q; byLineDate[ldKey].proc += q; byLine[r.line].byDate[r.date].proc += q;
+    } else if (r.category === "RMD") {
+      totals.rmd += q; byModel[r.model].rmd += q; byLine[r.line].rmd += q; byDate[r.date].rmd += q; byLineDate[ldKey].rmd += q; byLine[r.line].byDate[r.date].rmd += q;
+    } else if (r.category === "SMT") {
+      totals.smt += q; byModel[r.model].smt += q; byLine[r.line].smt += q; byDate[r.date].smt += q; byLineDate[ldKey].smt += q; byLine[r.line].byDate[r.date].smt += q;
     }
+
+    byLineDate[ldKey].items.push(r);
+    detailedItems.push(r);
+
+    defectPareto[r.defect] = (defectPareto[r.defect] || 0) + q;
+    byLine[r.line].defectsByName[r.defect] = (byLine[r.line].defectsByName[r.defect] || 0) + q;
+    byLine[r.line].byDate[r.date].defects[r.defect] = (byLine[r.line].byDate[r.date].defects[r.defect] || 0) + q;
+
+    const smKey = `${r.model}|${r.stage}|${r.defect}|${r.issue}`;
+    if (!stageDefectModel[smKey]) stageDefectModel[smKey] = { model: r.model, stage: r.stage, defect: r.defect, issue: r.issue, qty: 0 };
+    stageDefectModel[smKey].qty += q;
+
+    const lcdKey = `${r.line}|${r.category}|${r.defect}`;
+    if (!lineCatDefect[lcdKey]) lineCatDefect[lcdKey] = { line: r.line, category: r.category, defect: r.defect, qty: 0, issues: {} };
+    lineCatDefect[lcdKey].qty += q;
+    if (r.issue) lineCatDefect[lcdKey].issues[r.issue] = (lineCatDefect[lcdKey].issues[r.issue] || 0) + q;
   }
 
   const allDefectNames = Object.keys(defectPareto).sort((a, b) => defectPareto[b] - defectPareto[a] || a.localeCompare(b));
@@ -1133,8 +1161,8 @@ function calcKpis(obj) {
 
 function getReviewMeta(ld) {
   const k = calcKpis(ld);
-  const revKey = `${ld.line}|${ld.date}|ALL|ALL|ALL`;
-  const savedRev = state.reviewMap[revKey];
+  const revKey = `${ld.line}|${ld.date}|ALL|ALL|ALL|ALL`;
+  const savedRev = state.reviewMap[revKey] || state.reviewMap[`${ld.line}|${ld.date}|ALL|ALL|ALL`];
   if (ld.def === 0) return { causes: "Zero Defects Recorded", capa: savedRev?.capa || "Process stable. Standard 5S & SOP maintenance.", status: savedRev?.status || "Normal", cls: "cell-ok" };
   const causes = savedRev?.cause || ld.items.map(r => `[${r.category.toUpperCase()}] ${r.defect} (Cause: ${r.issue || "N/A"}) - Qty: ${r.inQty}`).join(";\n");
   if (ld.prod > 0 && k.fpy < 0.97) {
@@ -1145,24 +1173,27 @@ function getReviewMeta(ld) {
 
 // ===================== SYSTEMATIC REVIEW DRILL-DOWN MODAL =====================
 function openDrillModal(opts = {}) {
-  const baseRows = getFilteredRecords();
+  const baseRows = getProdBaseRecords();
   if (!baseRows.length) return;
 
   const lines = [...new Set(baseRows.map(r => r.line))].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
   const dates = [...new Set(baseRows.map(r => r.date))].sort();
   const models = [...new Set(baseRows.map(r => r.model))].sort();
   const defects = [...new Set(baseRows.filter(isDefectRow).map(r => r.defect))].sort();
+  const issues = [...new Set(baseRows.filter(isDefectRow).map(r => r.issue).filter(Boolean))].sort();
 
   document.getElementById("dLine").innerHTML = `<option value="">All Lines</option>` + lines.map(l => `<option value="${escHtml(l)}">Line ${escHtml(l)}</option>`).join("");
   document.getElementById("dDate").innerHTML = `<option value="">All Dates (Current Filter)</option>` + dates.map(d => `<option value="${d}">${fmtShortDate(d)} (${d})</option>`).join("");
   document.getElementById("dModel").innerHTML = `<option value="">All Models</option>` + models.map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join("");
   document.getElementById("dDefect").innerHTML = `<option value="">All Defects</option>` + defects.map(d => `<option value="${escHtml(d)}">${escHtml(d)}</option>`).join("");
+  document.getElementById("dIssue").innerHTML = `<option value="">All Causes</option>` + issues.map(is => `<option value="${escHtml(is)}">${escHtml(is)}</option>`).join("");
 
   document.getElementById("dLine").value = opts.line || "";
   document.getElementById("dDate").value = opts.date || "";
   document.getElementById("dModel").value = opts.model || "";
   document.getElementById("dDefect").value = opts.defect || "";
-  state.drill.category = opts.category || "";
+  document.getElementById("dIssue").value = opts.issue || "";
+  state.drill.category = opts.category || document.getElementById("fCat").value || "";
 
   document.querySelectorAll("#dCatPills .pill-btn").forEach(b => {
     b.classList.toggle("active", b.dataset.cat === state.drill.category);
@@ -1186,7 +1217,8 @@ function getCurrentReviewKey() {
   const c = state.drill.category || "ALL";
   const m = document.getElementById("dModel").value || "ALL";
   const def = document.getElementById("dDefect").value || "ALL";
-  return `${l}|${d}|${c}|${m}|${def}`;
+  const iss = document.getElementById("dIssue").value || "ALL";
+  return `${l}|${d}|${c}|${m}|${def}|${iss}`;
 }
 
 function renderDrillModal() {
@@ -1194,21 +1226,25 @@ function renderDrillModal() {
   const date = document.getElementById("dDate").value;
   const model = document.getElementById("dModel").value;
   const defect = document.getElementById("dDefect").value;
+  const issue = document.getElementById("dIssue").value;
   const cat = state.drill.category;
 
-  const baseRows = getFilteredRecords().filter(r => {
+  // Production Qty strictly depends ONLY on Date + Line + Model (+ WIP)
+  const prodScopeRows = getProdBaseRecords().filter(r => {
     if (line && r.line !== line) return false;
     if (date && r.date !== date) return false;
     if (model && r.model !== model) return false;
     return true;
   });
 
-  // Production input comes from matching line/date/model rows (regardless of category/defect filter)
-  const prodQty = baseRows.reduce((s, r) => s + r.inputQty, 0);
-  const defRows = baseRows.filter(r => {
+  const prodQty = prodScopeRows.reduce((s, r) => s + r.inputQty, 0);
+
+  // Defect rows additionally filter by Category, Defect, and Cause
+  const defRows = prodScopeRows.filter(r => {
     if (!isDefectRow(r)) return false;
     if (cat && r.category !== cat) return false;
     if (defect && r.defect !== defect) return false;
+    if (issue && r.issue !== issue) return false;
     return true;
   }).sort((a, b) => b.inQty - a.inQty || b.date.localeCompare(a.date));
 
@@ -1228,12 +1264,13 @@ function renderDrillModal() {
   if (cat) parts.push(cat);
   if (model) parts.push(model);
   if (defect) parts.push(defect);
+  if (issue) parts.push(issue);
   document.getElementById("revModalTitle").textContent = parts.length ? `🔍 Systematic Review: ${parts.join(" · ")}` : "🔍 Systematic Quality Review (All Filtered Data)";
-  document.getElementById("revModalSub").textContent = `Showing ${defRows.length} defect records · Click any Category pill or dropdown above to refine.`;
+  document.getElementById("revModalSub").textContent = `Showing ${defRows.length} defect records · Production Qty remains fixed to selected Date/Line/Model.`;
   document.getElementById("btnJumpLine").style.display = line ? "inline-flex" : "none";
 
   document.getElementById("drillKpis").innerHTML = `
-    <div class="kpi" style="--kpi-c:#0284c7"><div class="k-label">Production Qty</div><div class="k-val">${fmtInt(prodQty)}</div></div>
+    <div class="kpi" style="--kpi-c:#0284c7"><div class="k-label">Production Qty</div><div class="k-val">${fmtInt(prodQty)}</div><div class="k-sub">Fixed by Date/Line/Model</div></div>
     <div class="kpi" style="--kpi-c:#e11d48"><div class="k-label">Selected Defects</div><div class="k-val" style="color:#be123c">${fmtInt(defSum)}</div></div>
     <div class="kpi" style="--kpi-c:${fpy < 0.97 && prodQty > 0 ? '#d97706' : '#16a34a'}"><div class="k-label">FPY / Rej %</div><div class="k-val">${fmtPct(fpy)}</div><div class="k-sub">Rej: ${fmtPct(rej)}</div></div>
     <div class="kpi" style="--kpi-c:#4f46e5"><div class="k-label">Process</div><div class="k-val">${fmtInt(proc)}</div></div>
@@ -1250,14 +1287,13 @@ function renderDrillModal() {
         <td><strong>${escHtml(r.stage)}</strong></td>
         <td><span class="cat-pill cat-${escHtml(r.category)}" onclick="setDrillCat('${escHtml(r.category)}')">${escHtml(r.category)}</span></td>
         <td><button class="drill-link" onclick="setDrillField('dDefect','${escHtml(r.defect)}')">${escHtml(r.defect)}</button></td>
-        <td>${escHtml(r.issue)}</td>
+        <td><button class="drill-link" onclick="setDrillField('dIssue','${escHtml(r.issue)}')">${escHtml(r.issue)}</button></td>
         <td class="num"><strong>${r.inQty}</strong></td>
         <td class="num">${r.pendingQty}</td>
         <td>${escHtml(r.action)}</td>
       </tr>`).join("")
     : `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:16px;">No defects recorded for this exact combination.</td></tr>`;
 
-  // Populate Systematic Review Form
   const revKey = getCurrentReviewKey();
   document.getElementById("revKeyBadge").textContent = `Key: ${revKey}`;
   const saved = state.reviewMap[revKey] || {};
@@ -1292,6 +1328,7 @@ async function saveSystematicReview() {
     category: state.drill.category || "ALL",
     model: document.getElementById("dModel").value || "ALL",
     defect: document.getElementById("dDefect").value || "ALL",
+    issue: document.getElementById("dIssue").value || "ALL",
     factor4M: document.getElementById("rf4M").value,
     owner: document.getElementById("rfOwner").value.trim(),
     targetDate: document.getElementById("rfTarget").value,
@@ -1303,7 +1340,6 @@ async function saveSystematicReview() {
   };
   state.reviewMap[revKey] = entry;
 
-  // Also sync into capaMap if specific line + category + defect selected
   if (entry.line !== "ALL" && entry.category !== "ALL" && entry.defect !== "ALL") {
     state.capaMap[`${entry.line}|${entry.category}|${entry.defect}`] = {
       action: entry.capa || `[Enter Action Plan / CAPA for ${entry.defect}]`,
@@ -1323,13 +1359,15 @@ function applyDrillToMainFilters() {
   const d = document.getElementById("dDate").value;
   const m = document.getElementById("dModel").value;
   const def = document.getElementById("dDefect").value;
-  if (l) document.getElementById("fLine").value = l;
+  const iss = document.getElementById("dIssue").value;
+  document.getElementById("fLine").value = l;
   if (d) { document.getElementById("fFrom").value = d; document.getElementById("fTo").value = d; }
-  if (m) document.getElementById("fModel").value = m;
-  if (def) document.getElementById("fSearch").value = def;
+  document.getElementById("fModel").value = m;
+  document.getElementById("fCat").value = state.drill.category || "";
+  document.getElementById("fSearch").value = iss || def || "";
   document.getElementById("reviewModal").close();
   renderAll();
-  toast("Main dashboard filtered to selection.");
+  toast("Main dashboard filtered (Production Qty preserved by Date/Line/Model).");
 }
 
 function jumpToLineSheetFromModal() {
@@ -1344,8 +1382,9 @@ function jumpToLineSheetFromModal() {
 
 // ===================== WEB RENDERING (LIGHT & COLOURFUL + CLICKABLE) =====================
 function renderAll() {
-  const rows = getFilteredRecords();
-  const A = buildAnalytics(rows);
+  const prodRows = getProdBaseRecords();
+  const defectRows = getFilteredDefectRecords(prodRows);
+  const A = buildAnalytics(prodRows, defectRows);
   renderKpiCards(A);
 
   const tab = state.activeTab;
@@ -1353,7 +1392,7 @@ function renderAll() {
   Object.values(state.charts).forEach(c => c && c.destroy());
   state.charts = {};
 
-  if (!rows.length) {
+  if (!prodRows.length) {
     root.innerHTML = `<div class="empty-box"><h3>No Buds Data Loaded Yet</h3><p>Click <strong>⚡ Sync Mail Now</strong> to fetch the latest email, or <strong>📥 Upload Excel</strong> / <strong>🔄 Reload Feed</strong>.</p></div>`;
     return;
   }
@@ -1366,7 +1405,7 @@ function renderAll() {
   else if (tab === "lineDateReview") renderLineDateReview(root, A);
   else if (tab === "top5Capa") renderTop5Capa(root, A);
   else if (tab === "lineSheets") renderLineSheets(root, A);
-  else if (tab === "rawData") renderRawData(root, rows);
+  else if (tab === "rawData") renderRawData(root, prodRows, defectRows);
 }
 
 function renderKpiCards(A) {
@@ -1578,9 +1617,10 @@ function renderStageWise(root, A) {
           ${idx === 0 ? `<td rowspan="${arr.length}"><strong>${escHtml(st || "-")}</strong></td>` : ""}
           <td><button class="drill-link" onclick="openDrillModal({model:'${escHtml(m)}',defect:'${escHtml(x.defect)}'})">${escHtml(x.defect)}</button></td>
           <td class="num">${x.qty}</td>
-          <td class="num">${mo.prod > 0 ? fmtPct(x.qty / mo.prod) : "0.00%"}</td><td>${escHtml(x.issue)}</td>
+          <td class="num">${mo.prod > 0 ? fmtPct(x.qty / mo.prod) : "0.00%"}</td>
+          <td><button class="drill-link" onclick="openDrillModal({model:'${escHtml(m)}',defect:'${escHtml(x.defect)}',issue:'${escHtml(x.issue)}'})">${escHtml(x.issue)}</button></td>
         </tr>`)).join("")}
-      </tbody></table>` : `<div style="padding:10px 14px;color:var(--muted);font-size:0.82rem;">Zero defects recorded.</div>`}</div>
+      </tbody></table>` : `<div style="padding:10px 14px;color:var(--muted);font-size:0.82rem;">Zero matching defects recorded.</div>`}</div>
     </div>`;
   }
   html += `</div>`;
@@ -1626,7 +1666,8 @@ function renderLineDateReview(root, A) {
       <td><span class="cat-pill cat-${escHtml(r.category)}" onclick="openDrillModal({line:'${escHtml(r.line)}',date:'${r.date}',category:'${escHtml(r.category)}'})">${escHtml(r.category)}</span></td>
       <td><button class="drill-link" onclick="openDrillModal({line:'${escHtml(r.line)}',date:'${r.date}',category:'${escHtml(r.category)}',defect:'${escHtml(r.defect)}'})">${escHtml(r.defect)}</button></td>
       <td class="num">${r.category==="Process"?r.inQty:0}</td><td class="num">${r.category==="RMD"?r.inQty:0}</td><td class="num">${r.category==="SMT"?r.inQty:0}</td><td class="num"><strong>${r.inQty}</strong></td>
-      <td>${escHtml(r.issue)}</td><td style="font-size:0.75rem;color:var(--muted);">Root cause verification on ${escHtml(r.defect)}. Verify machine parameters & operator adherence.</td></tr>`;
+      <td><button class="drill-link" onclick="openDrillModal({line:'${escHtml(r.line)}',date:'${r.date}',defect:'${escHtml(r.defect)}',issue:'${escHtml(r.issue)}'})">${escHtml(r.issue)}</button></td>
+      <td style="font-size:0.75rem;color:var(--muted);">Root cause verification on ${escHtml(r.defect)}. Verify machine parameters & operator adherence.</td></tr>`;
   }
   html += `</tbody></table></div></div>`;
   root.innerHTML = html;
@@ -1757,17 +1798,18 @@ function renderLineSheets(root, A) {
   root.innerHTML = html;
 }
 
-function renderRawData(root, rows) {
+function renderRawData(root, prodRows, defectRows) {
+  const showRows = (document.getElementById("fCat").value || document.getElementById("fSearch").value.trim()) ? defectRows : prodRows;
   root.innerHTML = `
     <div class="card">
-      <h3>Raw Buds Records (${rows.length} shown of ${state.records.length} total)
+      <h3>Raw Buds Records (${showRows.length} shown · ${state.records.length} total)
         <button class="danger" onclick="clearAllData()">🗑️ Clear All Local Data</button>
       </h3>
       <div class="table-wrap"><table><thead><tr>
         <th>Date</th><th>Shift</th><th>Model</th><th>Colour</th><th>Line</th><th>Defect</th><th>Issue</th><th>Stage</th><th>Action</th>
         <th class="num">In</th><th class="num">Out</th><th class="num">Pend</th><th class="num">Input</th><th>Category</th><th>WIP</th>
       </tr></thead><tbody>
-      ${rows.slice(0, 500).map(r => `<tr>
+      ${showRows.slice(0, 500).map(r => `<tr>
         <td>${r.date}</td><td>${escHtml(r.shift)}</td><td>${escHtml(r.model)}</td><td>${escHtml(r.colour)}</td><td>${escHtml(r.line)}</td>
         <td>${escHtml(r.defect)}</td><td>${escHtml(r.issue)}</td><td>${escHtml(r.stage)}</td><td>${escHtml(r.action)}</td>
         <td class="num">${r.inQty}</td><td class="num">${r.outQty}</td><td class="num">${r.pendingQty}</td><td class="num">${r.inputQty||""}</td>
@@ -1815,12 +1857,13 @@ function renderOffscreenChartPng(cfg, w = 880, h = 420) {
 }
 
 async function exportMasterWorkbook() {
-  const rows = getFilteredRecords();
-  if (!rows.length) return alert("No records to export. Upload Buds Excel or sync mail first.");
+  const prodRows = getProdBaseRecords();
+  const defectRows = getFilteredDefectRecords(prodRows);
+  if (!prodRows.length) return alert("No records to export. Upload Buds Excel or sync mail first.");
   if (typeof ExcelJS === "undefined") return alert("ExcelJS library still loading. Please try again in 2 seconds.");
 
   toast("Building Master Quality Report with all hyperlinks & charts...");
-  const A = buildAnalytics(rows);
+  const A = buildAnalytics(prodRows, defectRows);
   const wb = new ExcelJS.Workbook();
   wb.creator = "Califonix Buds Quality Tool";
   wb.created = new Date();
@@ -2144,10 +2187,9 @@ async function exportMasterWorkbook() {
   }
   wsTop5.columns = [{width:8},{width:10},{width:7},{width:36},{width:11},{width:12},{width:28},{width:40},{width:16},{width:14},{width:10},{width:12}];
 
-  // SYSTEMATIC REVIEW LOG SHEET
   wsSysRev.getCell(2, 4).value = "Systematic Quality Review & 4M CAPA Log"; wsSysRev.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsSysRev.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
-  ["Line","Date","Category","Model","Defect","4M Factor","Root Cause Analysis","Immediate Containment","CAPA Action Plan","Owner","Target Date","Status","Updated At"].forEach((h, i) => {
+  ["Line","Date","Category","Model","Defect","Cause","4M Factor","Root Cause Analysis","Immediate Containment","CAPA Action Plan","Owner","Target Date","Status","Updated At"].forEach((h, i) => {
     const cl = wsSysRev.getCell(5, i + 1);
     cl.value = h; cl.fill = exFill("F4CCCC"); cl.font = F_BOLD; cl.border = EX_THIN;
   });
@@ -2161,22 +2203,22 @@ async function exportMasterWorkbook() {
       wsSysRev.getCell(r, 3).value = rv.category;
       wsSysRev.getCell(r, 4).value = rv.model;
       wsSysRev.getCell(r, 5).value = rv.defect;
-      wsSysRev.getCell(r, 6).value = rv.factor4M;
-      wsSysRev.getCell(r, 7).value = rv.cause; wsSysRev.getCell(r, 7).alignment = { wrapText: true, vertical: "top" };
-      wsSysRev.getCell(r, 8).value = rv.containment; wsSysRev.getCell(r, 8).alignment = { wrapText: true, vertical: "top" };
-      wsSysRev.getCell(r, 9).value = rv.capa; wsSysRev.getCell(r, 9).alignment = { wrapText: true, vertical: "top" };
-      wsSysRev.getCell(r, 10).value = rv.owner;
-      wsSysRev.getCell(r, 11).value = rv.targetDate;
-      wsSysRev.getCell(r, 12).value = rv.status;
-      wsSysRev.getCell(r, 13).value = (rv.updatedAt || "").slice(0, 16).replace("T", " ");
-      for (let c = 1; c <= 13; c++) wsSysRev.getCell(r, c).border = EX_THIN;
+      wsSysRev.getCell(r, 6).value = rv.issue || "ALL";
+      wsSysRev.getCell(r, 7).value = rv.factor4M;
+      wsSysRev.getCell(r, 8).value = rv.cause; wsSysRev.getCell(r, 8).alignment = { wrapText: true, vertical: "top" };
+      wsSysRev.getCell(r, 9).value = rv.containment; wsSysRev.getCell(r, 9).alignment = { wrapText: true, vertical: "top" };
+      wsSysRev.getCell(r, 10).value = rv.capa; wsSysRev.getCell(r, 10).alignment = { wrapText: true, vertical: "top" };
+      wsSysRev.getCell(r, 11).value = rv.owner;
+      wsSysRev.getCell(r, 12).value = rv.targetDate;
+      wsSysRev.getCell(r, 13).value = rv.status;
+      wsSysRev.getCell(r, 14).value = (rv.updatedAt || "").slice(0, 16).replace("T", " ");
+      for (let c = 1; c <= 14; c++) wsSysRev.getCell(r, c).border = EX_THIN;
     });
   } else {
     wsSysRev.getCell(6, 1).value = "No systematic reviews saved yet. Click any Line, Category, Date, or Defect in the web dashboard to log reviews.";
   }
-  wsSysRev.columns = [{width:10},{width:12},{width:11},{width:18},{width:20},{width:18},{width:32},{width:30},{width:34},{width:16},{width:13},{width:16},{width:18}];
+  wsSysRev.columns = [{width:10},{width:12},{width:11},{width:18},{width:20},{width:20},{width:18},{width:32},{width:30},{width:34},{width:16},{width:13},{width:16},{width:18}];
 
-  // DASHBOARD CHARTS
   wsCharts.getCell(2, 4).value = "Dashboard Snapshot Charts"; wsCharts.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsCharts.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
   const cfgs = buildChartConfigs(A);
@@ -2191,7 +2233,6 @@ async function exportMasterWorkbook() {
   wsCharts.addImage(imgIds[2], "B25:T41");
   wsCharts.addImage(imgIds[3], "B43:T63");
 
-  // TOP DEFECTS
   wsTopDef.getCell(2, 4).value = "Top Defects List"; wsTopDef.getCell(2, 4).font = F_TITLE;
   makeFormulaLink(wsTopDef.getCell(3, 4), "🔙 Back to Index", "Index", "A1");
   ["Defects", "Qty"].forEach((h, i) => {
@@ -2205,7 +2246,6 @@ async function exportMasterWorkbook() {
   });
   wsTopDef.columns = [{ width: 26 }, { width: 12 }, { width: 6 }, { width: 22 }];
 
-  // INDIVIDUAL LINE SHEETS
   for (const l of A.lines) {
     const wsL = lineSheetsMap[l], lo = A.byLine[l];
     wsL.getCell(2, 4).value = `Line Report: ${l}`; wsL.getCell(2, 4).font = F_TITLE;
@@ -2419,7 +2459,7 @@ function populateFilterOptions() {
   fLine.value = prevL; fModel.value = prevM;
 }
 function resetFilters() {
-  ["fFrom","fTo","fLine","fModel","fSearch"].forEach(id => document.getElementById(id).value = "");
+  ["fFrom","fTo","fLine","fModel","fCat","fSearch"].forEach(id => document.getElementById(id).value = "");
   document.getElementById("fWip").value = "all";
   renderAll();
 }
